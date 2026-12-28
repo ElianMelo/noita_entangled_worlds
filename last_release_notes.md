@@ -1,20 +1,22 @@
-## Noita Entangled Worlds v1.6.801 (custom build)
+## Noita Entangled Worlds v1.6.802 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
-**Everyone in the lobby needs this version.** It can't connect to the official one.
+**Everyone in the lobby needs this version.** It can't connect to the official one, or to v1.6.801.
 
 ## What's new
 
-- New game mode: **Local health, revive where you died**. Every player has their own health. A dead player leaves a heart where they died, and comes back there with 50% health once a living teammate has stood next to it for a few seconds. The time needed (1-30 seconds, 3 by default) can be changed in the game settings. The run ends when everyone is dead.
-- New setting: **Starting health**, with buttons for 100 and 200, and a slider for anything from 10 to 1000. It works in every game mode and only applies to new runs.
-- "Health per player" of the shared health mode now goes up to 1000.
-- Updates are downloaded from this repository instead of the official one.
+- **Launcher**: installs the mod, shows what's new, and updates everything with one button.
+- **Revive at the Holy Mountain**: in the "Local health, revive where you died" mode, dead players also come back once a living teammate reaches a Holy Mountain, right next to that teammate. Each Holy Mountain can revive each player once. It can be turned off in the game settings.
+- Revived players now return with the **starting health** picked in the game settings instead of 50% health (but not more than their max health).
+- Dying never lowers max health in this mode anymore, so its settings for that are gone.
 
 ## Installation
 
-1. Download `noita_proxy-win.zip` and unpack it into a new folder. Only Windows is supported for now.
-2. Close Noita and launch the proxy. When it asks to install the mod, confirm: it replaces the official version of the mod with this one. There is no need to download `quant.ew.zip` manually.
-3. The host picks the game mode and starting health in the game settings before starting the lobby.
+1. Download `noita_ew_launcher.exe` and run it. Windows may warn that it's from an unknown publisher, as it isn't signed: choose "More info", then "Run anyway".
+2. Close Noita and press **Install**. If the launcher can't find Noita, it asks where `noita.exe` is.
+3. Press **Play**. Use the launcher from now on to get updates.
+
+Without the launcher: download `noita_proxy-win.zip`, unpack it into a new folder, launch the proxy, and confirm when it asks to install the mod.
 
 To go back to the official version, launch the official proxy and let it install the mod again.
