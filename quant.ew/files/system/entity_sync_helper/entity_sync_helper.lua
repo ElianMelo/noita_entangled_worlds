@@ -76,6 +76,11 @@ util.prepend("data/scripts/props/forcefield_generator.lua", '"player_unit"', '"e
 
 local nxml = dofile_once("mods/quant.ew/files/lib/nxml.lua")
 
+local gun_drops
+if ctx.proxy_opt.gun_drops then
+    gun_drops = dofile_once("mods/quant.ew/files/system/gun_drops/gun_drops.lua")
+end
+
 local thrown = {}
 
 local dead = {}
@@ -167,6 +172,9 @@ end)
 
 util.add_cross_call("ew_death_notify", function(entity, wait_on_kill, x, y, file, responsible)
     table.insert(dead, { entity, wait_on_kill, x, y, file, responsible })
+    if gun_drops ~= nil then
+        gun_drops.enemy_died(entity, x, y, file)
+    end
 end)
 
 util.add_cross_call("ew_chest_opened", function(x, y, rx, ry, file, gid, is_mine)

@@ -33,6 +33,8 @@ pub struct GameSettings {
     pub share_gold: Option<bool>,
     pub sell_items: Option<bool>,
     pub sell_price_percent: Option<u32>,
+    pub gun_drops: Option<bool>,
+    pub gun_drop_chance: Option<u32>,
     pub nice_terraforming: Option<bool>,
     pub same_loadout: Option<bool>,
     pub disable_kummitus: Option<bool>,
@@ -73,6 +75,8 @@ pub struct DefaultSettings {
     pub share_gold: bool,
     pub sell_items: bool,
     pub sell_price_percent: u32,
+    pub gun_drops: bool,
+    pub gun_drop_chance: u32,
     pub nice_terraforming: bool,
     pub same_loadout: bool,
     pub duplicate: bool,
@@ -116,6 +120,8 @@ impl Default for DefaultSettings {
             share_gold: false,
             sell_items: true,
             sell_price_percent: 50,
+            gun_drops: true,
+            gun_drop_chance: 30,
             nice_terraforming: true,
             same_loadout: false,
             duplicate: false,
@@ -609,6 +615,28 @@ impl GameSettings {
                 }
             }
             {
+                let mut temp = game_settings.gun_drops.unwrap_or(def.gun_drops);
+                if ui
+                    .checkbox(&mut temp, tr("gun_drops"))
+                    .on_hover_text(tr("gun_drops_desc"))
+                    .changed()
+                {
+                    game_settings.gun_drops = Some(temp)
+                }
+                if temp {
+                    ui.horizontal(|ui| {
+                        ui.label(tr("gun_drop_chance"));
+                        let mut temp = game_settings.gun_drop_chance.unwrap_or(def.gun_drop_chance);
+                        if ui
+                            .add(Slider::new(&mut temp, 1..=100).suffix("%"))
+                            .changed()
+                        {
+                            game_settings.gun_drop_chance = Some(temp)
+                        }
+                    });
+                }
+            }
+            {
                 let mut temp = game_settings.same_loadout.unwrap_or(def.same_loadout);
                 if ui
                     .checkbox(&mut temp, tr("Player-have-same-starting-loadout"))
@@ -793,6 +821,16 @@ mod test {
         assert!(!is_price_shown(&mut settings));
     }
 
+    #[test]
+    fn gun_drops_can_be_turned_off() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+        click(&ctx, &mut settings, &tr("gun_drops"));
+        assert_eq!(settings.gun_drops, Some(false));
+        let texts = show(&ctx, &mut settings, Vec::new());
+        assert!(!texts.iter().any(|(t, _)| *t == tr("gun_drop_chance")));
+    }
+
     /// Lobby list relies on this to show game mode of other lobbies.
     #[test]
     fn game_mode_survives_lobby_data() {
@@ -828,6 +866,8 @@ mod test {
             starting_health: Some(200),
             sell_items: Some(false),
             sell_price_percent: Some(75),
+            gun_drops: Some(false),
+            gun_drop_chance: Some(80),
             ..Default::default()
         };
         let received: GameSettings = bitcode::decode(&bitcode::encode(&settings)).unwrap();

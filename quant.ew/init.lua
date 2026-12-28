@@ -109,6 +109,9 @@ local function load_modules()
 
     ctx.load_system("player_arrows")
     ctx.load_system("player_ping")
+    if ctx.proxy_opt.gun_drops then
+        ctx.load_system("gun_drops")
+    end
     if ctx.proxy_opt.sell_items then
         ctx.load_system("sell_items")
     end

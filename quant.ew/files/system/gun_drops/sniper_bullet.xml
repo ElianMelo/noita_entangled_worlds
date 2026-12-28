@@ -1,0 +1,7 @@
+<!-- Same bullet that the enemy shoots, but it can't hurt teammates of the shooter. -->
+<Entity>
+    <Base file="data/entities/projectiles/sniperbullet.xml">
+        <ProjectileComponent friendly_fire="0">
+        </ProjectileComponent>
+    </Base>
+</Entity>

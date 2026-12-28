@@ -1,10 +1,17 @@
-## Noita Entangled Worlds v1.6.804 (custom build)
+## Noita Entangled Worlds v1.6.805 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**Gun drops, in all modes:**
+
+- Hiisi with rifles, shotguns and sniper rifles can drop their weapon when they die. It works like a wand, and every shot uses mana.
+- The host can change the drop chance (30% by default), or turn drops off.
+
+## Added in v1.6.804
 
 **Watching teammates while dead, in the "Local health, revive where you died" mode:**
 
