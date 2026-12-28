@@ -73,6 +73,9 @@ end
 
 spectate.nofun = false
 
+-- Did the player pick who to watch by themselves? Reset on death by the revive on spot mode.
+spectate.was_picked = false
+
 function spectate.disable_throwing(enable, entity)
     if entity == nil then
         entity = cam_target.entity
@@ -91,6 +94,9 @@ function spectate.disable_throwing(enable, entity)
             inv = child
             break
         end
+    end
+    if inv == nil then
+        return
     end
     for _, item in ipairs(EntityGetAllChildren(inv) or {}) do
         local com = EntityGetFirstComponentIncludingDisabled(item, "ItemComponent")
@@ -323,6 +329,12 @@ local last_len
 
 local last_ent
 
+function spectate.watch(peer_id)
+    camera_player_id = peer_id
+    update_i()
+    re_cam = true
+end
+
 function spectate.on_world_update()
     if ctx.run_ended then
         return
@@ -353,6 +365,8 @@ function spectate.on_world_update()
     end
 
     if not ctx.is_texting then
+        local had_re_cam = re_cam
+        re_cam = false
         if
             InputIsKeyJustDown(tonumber(ModSettingGet("quant.ew.rebind_lspectate") or 54))
             or (not ModSettingGet("quant.ew.no_gamepad") and InputIsJoystickButtonJustDown(0, 13))
@@ -386,6 +400,8 @@ function spectate.on_world_update()
             update_i()
             re_cam = true
         end
+        spectate.was_picked = spectate.was_picked or re_cam
+        re_cam = re_cam or had_re_cam
     end
     set_camera_pos()
     ctx.spectating_over_peer_id = camera_player_id

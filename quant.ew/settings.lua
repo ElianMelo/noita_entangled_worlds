@@ -206,6 +206,13 @@ local function build_settings()
             ui_description = "ui",
             settings = {
                 {
+                    id = "auto_spectate",
+                    ui_name = "watch a teammate when dead",
+                    ui_description = "moves the camera to the closest teammate, in the revive where you died mode",
+                    value_default = true,
+                    scope = MOD_SETTING_SCOPE_RUNTIME,
+                },
+                {
                     id = "notext",
                     ui_name = "no text",
                     ui_description = ":c",

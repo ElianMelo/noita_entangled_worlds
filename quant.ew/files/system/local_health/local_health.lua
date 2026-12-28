@@ -657,6 +657,7 @@ function module.on_world_update()
         and notplayer_active
         and EntityHasTag(ctx.my_player.entity, "ew_notplayer")
     then
+        revive_on_spot.update_spectating()
         revive_on_spot.update_safe_room()
         local checkpoint_x, checkpoint_y = revive_on_spot.update_checkpoint()
         if checkpoint_x ~= nil then

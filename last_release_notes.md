@@ -1,10 +1,18 @@
-## Noita Entangled Worlds v1.6.803 (custom build)
+## Noita Entangled Worlds v1.6.804 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**Watching teammates while dead, in the "Local health, revive where you died" mode:**
+
+- Two seconds after you die, the camera moves to the closest living teammate, and to another one if they die too.
+- Switch players with `,` and `.`, or go back to your heart with `/`. The camera returns to you when you are revived.
+- The automatic part can be turned off in the mod settings in Noita.
+
+## Added in v1.6.803
 
 **Selling, in all modes:**
 

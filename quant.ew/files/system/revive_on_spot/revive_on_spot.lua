@@ -7,6 +7,7 @@
 -- The dead player's own game decides when the revive happens, everyone else only gets told the progress.
 
 local tether = dofile_once("mods/quant.ew/files/system/player_tether/player_tether.lua")
+local spectate = dofile_once("mods/quant.ew/files/system/spectate/spectate.lua")
 
 local rpc = net.new_rpc_namespace()
 
@@ -31,6 +32,8 @@ local JUST_REVIVED_FRAMES = 60
 local SAFE_ROOM_DELAY = 60
 -- The marker doesn't move away from teammates who are at most this far, as they could be on their way to it.
 local KEEP_MARKER_RADIUS = 600
+-- Dead players see their own heart for this long before the camera moves to a teammate, in frames.
+local SPECTATE_DELAY = 120
 
 local gui = GuiCreate()
 
@@ -224,8 +227,44 @@ function module.update_safe_room()
     end
 end
 
+-- Has to be called every frame while the local player is dead.
+-- Moves the camera to the closest living teammate, unless the player has picked who to watch.
+function module.update_spectating()
+    if
+        ModSettingGet("quant.ew.auto_spectate") == false
+        or spectate.was_picked
+        or GameGetFrameNum() - death_frame < SPECTATE_DELAY
+    then
+        return
+    end
+    local watched = ctx.players[ctx.spectating_over_peer_id]
+    if watched ~= nil and can_revive(ctx.spectating_over_peer_id, watched) then
+        return
+    end
+    local x, y = EntityGetTransform(ctx.my_player.entity)
+    if x == nil then
+        return
+    end
+    local closest, closest_distance = nil, math.huge
+    for peer_id, player_data in pairs(ctx.players) do
+        if can_revive(peer_id, player_data) then
+            local px, py = EntityGetTransform(player_data.entity)
+            if px ~= nil then
+                local distance = (px - x) ^ 2 + (py - y) ^ 2
+                if distance < closest_distance then
+                    closest, closest_distance = peer_id, distance
+                end
+            end
+        end
+    end
+    if closest ~= nil then
+        spectate.watch(closest)
+    end
+end
+
 function module.on_death()
     death_frame = GameGetFrameNum()
+    spectate.was_picked = false
     module.reset_progress()
 end
 
@@ -305,13 +344,24 @@ local function draw_hint()
     if ctx.proxy_opt.revive_at_checkpoint then
         text = text .. ", or by entering the next portal"
     end
-    local w, h = GuiGetScreenDimensions(gui)
-    local text_w, text_h = GuiGetTextDimensions(gui, text)
-    GuiText(gui, w - 2 - text_w, h - 1 - text_h, text)
+    local lines = { text }
     if ctx.proxy_opt.revive_in_safe_room then
-        text = "Your heart moves to teammates who are inside a Holy Mountain"
-        text_w = GuiGetTextDimensions(gui, text)
-        GuiText(gui, w - 2 - text_w, h - 2 - 2 * text_h, text)
+        table.insert(lines, "Your heart moves to teammates who are inside a Holy Mountain")
+    end
+    local keys = "',' and '.' to switch players, '/' for your heart"
+    if GameGetIsGamepadConnected() then
+        keys = "d-pad left and right to switch players"
+    end
+    local watched = ctx.players[ctx.spectating_over_peer_id]
+    if watched ~= nil and watched ~= ctx.my_player then
+        table.insert(lines, "Watching " .. (watched.name or "a teammate") .. ". Use " .. keys)
+    else
+        table.insert(lines, "Watching your heart. Use " .. keys)
+    end
+    local w, h = GuiGetScreenDimensions(gui)
+    for i, line in ipairs(lines) do
+        local text_w, text_h = GuiGetTextDimensions(gui, line)
+        GuiText(gui, w - 2 - text_w, h - i * (text_h + 1), line)
     end
 end
 
