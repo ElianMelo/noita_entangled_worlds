@@ -1,6 +1,10 @@
 name: release
 
-on: [push, pull_request]
+on:
+  push:
+    # Branch pushes would only repeat the build of the version tag.
+    tags: ['v*']
+  pull_request:
 
 jobs:
   build-mod:
