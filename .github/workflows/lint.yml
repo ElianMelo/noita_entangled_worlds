@@ -3,6 +3,24 @@ name: lint
 on: [push, pull_request]
 
 jobs:
+  launcher:
+    runs-on: windows-2022
+    name: Check launcher
+    defaults:
+      run:
+        working-directory: ./launcher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher -> target
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D clippy::all
+      - run: cargo test --locked
+
   build-mod:
     runs-on: ubuntu-22.04
     name: Check

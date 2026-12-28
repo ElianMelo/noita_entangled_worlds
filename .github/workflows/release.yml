@@ -157,24 +157,48 @@ jobs:
           name: noita_proxy-win.zip
           path: target/noita_proxy-win.zip
 
+  build-launcher:
+    name: Build launcher
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher -> target
+
+      - name: Build launcher release
+        run: cargo build --release --locked
+        working-directory: ./launcher
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noita_ew_launcher.exe
+          path: launcher/target/release/noita_ew_launcher.exe
+
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-22.04
     permissions:
       contents: write
-    needs: [build-mod, build-proxy-windows]
+    needs: [build-mod, build-proxy-windows, build-launcher]
 
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: last_release_notes.md
+          sparse-checkout: |
+            scripts
+            noita_proxy
       - name: Download all workflow run artifacts
         uses: actions/download-artifact@v4
         with:
           merge-multiple: true
+      - name: Describe the files for the launcher
+        run: python3 scripts/ci_launcher_manifest.py .
       - uses: ncipollo/release-action@v1
         with:
           #draft: true
-          artifacts: "*.zip"
+          artifacts: "*.zip,noita_ew_launcher.exe,launcher.json"
+          artifactErrorsFailBuild: true
           bodyFile: last_release_notes.md
