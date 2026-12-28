@@ -1,6 +1,8 @@
 -- "Revive where you died" mode: a dead player leaves a marker at the place of death,
 -- and is revived there once a living teammate has stood next to it for long enough.
--- Dead players can also be revived at a checkpoint, which is any holy mountain that a living teammate is in.
+-- There are also two optional ways to revive someone who is too far away, both use holy mountains:
+-- - revive_at_checkpoint: dead players come back as soon as a living teammate enters the portal to one.
+-- - revive_in_safe_room: the marker moves to a living teammate who is in one.
 --
 -- The dead player's own game decides when the revive happens, everyone else only gets told the progress.
 
@@ -21,14 +23,24 @@ local MARKER_HEIGHT = 6
 -- Progress is lost slower than it's gained, so being knocked away for a moment doesn't start it over.
 local DECAY_PER_FRAME = 0.5
 local PROGRESS_SEND_INTERVAL = 6
--- How long a teammate has to be in a holy mountain before players are revived there, in frames.
-local CHECKPOINT_DELAY = 60
+-- Portals move players right away, this only makes sure that they have really arrived, in frames.
+local PORTAL_DELAY = 10
+-- Players who were just revived can appear in a holy mountain too, but they didn't enter a portal.
+local JUST_REVIVED_FRAMES = 60
+-- How long a teammate has to be in a holy mountain before the marker moves there, in frames.
+local SAFE_ROOM_DELAY = 60
+-- The marker doesn't move away from teammates who are at most this far, as they could be on their way to it.
+local KEEP_MARKER_RADIUS = 600
 
 local gui = GuiCreate()
 
 local progress_frames = 0
 local last_sent_progress = 0
-local checkpoint_frames = 0
+local death_frame = 0
+-- peer id -> { id = holy mountain the player is in, since = frame, used_portal = did they get there by themselves }
+local in_holy_mountain = {}
+-- peer id -> frame
+local last_seen_dead = {}
 
 local function frames_to_revive()
     return math.max(1, (ctx.proxy_opt.revive_time or 3) * 60)
@@ -102,35 +114,119 @@ local function checkpoint_used_key(holy_mountain)
     return "ew_checkpoint_used_" .. SessionNumbersGetValue("NEW_GAME_PLUS_COUNT") .. "_" .. holy_mountain
 end
 
-local function find_teammate_at_checkpoint()
+-- Portals are the only regular way into holy mountains, so appearing in one means that a portal was entered.
+local function track_holy_mountains()
+    local frame = GameGetFrameNum()
     for peer_id, player_data in pairs(ctx.players) do
-        if can_revive(peer_id, player_data) then
+        if not can_revive(peer_id, player_data) then
+            last_seen_dead[peer_id] = frame
+        end
+        local x, y = EntityGetTransform(player_data.entity)
+        if x ~= nil then
+            local holy_mountain = tether.get_holy_mountain(x, y)
+            local last = in_holy_mountain[peer_id]
+            if holy_mountain == nil then
+                in_holy_mountain[peer_id] = nil
+            elseif last == nil or last.id ~= holy_mountain then
+                in_holy_mountain[peer_id] = {
+                    id = holy_mountain,
+                    since = frame,
+                    used_portal = frame - (last_seen_dead[peer_id] or -math.huge) > JUST_REVIVED_FRAMES,
+                }
+            end
+        end
+    end
+end
+
+-- Position of a living teammate who has been in a holy mountain for some time, if it passes the check.
+local function find_teammate_in_holy_mountain(min_frames, check)
+    for peer_id, player_data in pairs(ctx.players) do
+        local place = in_holy_mountain[peer_id]
+        if
+            place ~= nil
+            and GameGetFrameNum() - place.since >= min_frames
+            and can_revive(peer_id, player_data)
+            and check(place)
+        then
             local x, y = EntityGetTransform(player_data.entity)
-            local holy_mountain = x ~= nil and tether.get_holy_mountain(x, y)
-            if holy_mountain and GlobalsGetValue(checkpoint_used_key(holy_mountain), "") == "" then
-                return x, y, holy_mountain
+            if x ~= nil and tether.get_holy_mountain(x, y) == place.id then
+                return x, y, place.id
             end
         end
     end
 end
 
 -- Has to be called every frame while the local player is dead.
--- Returns the position to revive them at once a teammate has reached a checkpoint.
+-- Returns the position to revive them at once a teammate has entered a portal.
 function module.update_checkpoint()
     if not ctx.proxy_opt.revive_at_checkpoint then
         return
     end
-    local x, y, holy_mountain = find_teammate_at_checkpoint()
+    local x, y, holy_mountain = find_teammate_in_holy_mountain(PORTAL_DELAY, function(place)
+        return place.used_portal
+            and place.since >= death_frame
+            and GlobalsGetValue(checkpoint_used_key(place.id), "") == ""
+    end)
     if x == nil then
-        checkpoint_frames = 0
-        return
-    end
-    checkpoint_frames = checkpoint_frames + 1
-    if checkpoint_frames < CHECKPOINT_DELAY then
         return
     end
     GlobalsSetValue(checkpoint_used_key(holy_mountain), "1")
     return x, y
+end
+
+-- Can a living teammate get to the marker without waiting for the next holy mountain?
+local function is_marker_reachable(x, y)
+    local marker_place = tether.get_holy_mountain(x, y)
+    for peer_id, player_data in pairs(ctx.players) do
+        if can_revive(peer_id, player_data) then
+            local px, py = EntityGetTransform(player_data.entity)
+            if px ~= nil then
+                local place = tether.get_holy_mountain(px, py)
+                local dx, dy = px - x, py - y
+                -- There is no way back from a holy mountain, so being close to one from the outside doesn't help.
+                if place ~= nil then
+                    if place == marker_place then
+                        return true
+                    end
+                elseif dx * dx + dy * dy <= KEEP_MARKER_RADIUS * KEEP_MARKER_RADIUS then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+rpc.opts_reliable()
+rpc.opts_everywhere()
+function rpc.move_marker(x, y)
+    local marker = ctx.rpc_player_data.entity
+    if EntityGetIsAlive(marker) and EntityHasTag(marker, "ew_notplayer") then
+        EntitySetTransform(marker, x, y)
+    end
+end
+
+-- Has to be called every frame while the local player is dead.
+function module.update_safe_room()
+    if not ctx.proxy_opt.revive_in_safe_room then
+        return
+    end
+    local x, y = EntityGetTransform(ctx.my_player.entity)
+    if x == nil or is_marker_reachable(x, y) then
+        return
+    end
+    local new_x, new_y = find_teammate_in_holy_mountain(SAFE_ROOM_DELAY, function()
+        return true
+    end)
+    if new_x ~= nil then
+        progress_frames = 0
+        rpc.move_marker(module.find_marker_pos(new_x, new_y))
+    end
+end
+
+function module.on_death()
+    death_frame = GameGetFrameNum()
+    module.reset_progress()
 end
 
 -- The world around a far away checkpoint might not be there right after the revive, which lets the player fall through.
@@ -156,7 +252,6 @@ end
 function module.reset_progress()
     progress_frames = 0
     last_sent_progress = 0
-    checkpoint_frames = 0
     ctx.my_player.revive_progress = 0
     rpc.reset_progress()
 end
@@ -174,6 +269,10 @@ function rpc.clear_revive_spot(x, y)
 end
 
 function module.clear_revive_spot(x, y)
+    -- Holy mountains shouldn't be damaged, and there is enough space already.
+    if tether.get_holy_mountain(x, y) ~= nil then
+        return
+    end
     rpc.clear_revive_spot(math.floor(x), math.floor(y))
 end
 
@@ -204,14 +303,20 @@ local function draw_hint()
     local seconds = ctx.proxy_opt.revive_time or 3
     local text = "You died. A teammate can revive you by standing next to your heart for " .. seconds .. "s"
     if ctx.proxy_opt.revive_at_checkpoint then
-        text = text .. ", or by reaching the next Holy Mountain"
+        text = text .. ", or by entering the next portal"
     end
     local w, h = GuiGetScreenDimensions(gui)
     local text_w, text_h = GuiGetTextDimensions(gui, text)
     GuiText(gui, w - 2 - text_w, h - 1 - text_h, text)
+    if ctx.proxy_opt.revive_in_safe_room then
+        text = "Your heart moves to teammates who are inside a Holy Mountain"
+        text_w = GuiGetTextDimensions(gui, text)
+        GuiText(gui, w - 2 - text_w, h - 2 - 2 * text_h, text)
+    end
 end
 
 function module.on_world_update()
+    track_holy_mountains()
     GuiStartFrame(gui)
     GuiZSet(gui, 11)
     if GameHasFlagRun("ending_game_completed") then

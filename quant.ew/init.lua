@@ -109,6 +109,9 @@ local function load_modules()
 
     ctx.load_system("player_arrows")
     ctx.load_system("player_ping")
+    if ctx.proxy_opt.sell_items then
+        ctx.load_system("sell_items")
+    end
     ctx.load_system("extra_genomes")
     ctx.load_system("game_effect_sync")
     ctx.load_system("orb_sync")

@@ -376,7 +376,7 @@ local function no_notplayer()
     if ctx.proxy_opt.revive_on_spot then
         local x, y = revive_on_spot.find_marker_pos(EntityGetTransform(ctx.my_player.entity))
         polymorph.switch_entity(fake_polymorph_into_entity(revive_on_spot.marker_path, x, y))
-        revive_on_spot.reset_progress()
+        revive_on_spot.on_death()
         return
     end
     local entity_name
@@ -657,6 +657,7 @@ function module.on_world_update()
         and notplayer_active
         and EntityHasTag(ctx.my_player.entity, "ew_notplayer")
     then
+        revive_on_spot.update_safe_room()
         local checkpoint_x, checkpoint_y = revive_on_spot.update_checkpoint()
         if checkpoint_x ~= nil then
             rpc.revive_message("at the Holy Mountain")

@@ -1022,6 +1022,13 @@ impl NetManager {
                 || mode == GameMode::LocalHealth(LocalHealthMode::PvP),
         );
         state.try_ws_write_option("share_gold", settings.share_gold.unwrap_or(def.share_gold));
+        state.try_ws_write_option("sell_items", settings.sell_items.unwrap_or(def.sell_items));
+        state.try_ws_write_option(
+            "sell_price_percent",
+            settings
+                .sell_price_percent
+                .unwrap_or(def.sell_price_percent),
+        );
         state.try_ws_write_option(
             "same_loadout",
             settings.same_loadout.unwrap_or(def.same_loadout),
@@ -1111,6 +1118,12 @@ impl NetManager {
                         settings
                             .revive_at_checkpoint
                             .unwrap_or(def.revive_at_checkpoint),
+                    );
+                    state.try_ws_write_option(
+                        "revive_in_safe_room",
+                        settings
+                            .revive_in_safe_room
+                            .unwrap_or(def.revive_in_safe_room),
                     );
                 }
                 LocalHealthMode::PvP => {

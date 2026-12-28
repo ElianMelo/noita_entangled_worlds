@@ -31,6 +31,8 @@ pub struct GameSettings {
     pub spell_ban_list: Option<String>,
     pub physics_damage: Option<bool>,
     pub share_gold: Option<bool>,
+    pub sell_items: Option<bool>,
+    pub sell_price_percent: Option<u32>,
     pub nice_terraforming: Option<bool>,
     pub same_loadout: Option<bool>,
     pub disable_kummitus: Option<bool>,
@@ -48,6 +50,7 @@ pub struct GameSettings {
     pub revive_on_drop: Option<bool>,
     pub revive_time: Option<u32>,
     pub revive_at_checkpoint: Option<bool>,
+    pub revive_in_safe_room: Option<bool>,
     pub starting_health: Option<u32>,
 }
 
@@ -68,6 +71,8 @@ pub struct DefaultSettings {
     pub spell_ban_list: String,
     pub physics_damage: bool,
     pub share_gold: bool,
+    pub sell_items: bool,
+    pub sell_price_percent: u32,
     pub nice_terraforming: bool,
     pub same_loadout: bool,
     pub duplicate: bool,
@@ -86,6 +91,7 @@ pub struct DefaultSettings {
     pub revive_on_drop: bool,
     pub revive_time: u32,
     pub revive_at_checkpoint: bool,
+    pub revive_in_safe_room: bool,
     pub starting_health: u32,
 }
 
@@ -108,6 +114,8 @@ impl Default for DefaultSettings {
             spell_ban_list: String::new(),
             physics_damage: true,
             share_gold: false,
+            sell_items: true,
+            sell_price_percent: 50,
             nice_terraforming: true,
             same_loadout: false,
             duplicate: false,
@@ -126,6 +134,7 @@ impl Default for DefaultSettings {
             revive_on_drop: false,
             revive_time: 3,
             revive_at_checkpoint: true,
+            revive_in_safe_room: true,
             starting_health: 100,
         }
     }
@@ -351,6 +360,20 @@ impl GameSettings {
                                         game_settings.revive_at_checkpoint = Some(temp)
                                     }
                                 }
+                                {
+                                    let mut temp = game_settings
+                                        .revive_in_safe_room
+                                        .unwrap_or(def.revive_in_safe_room);
+                                    if ui
+                                        .checkbox(&mut temp, tr("revive_in_safe_room"))
+                                        .on_hover_text(tr("revive_in_safe_room_desc"))
+                                        .changed()
+                                    {
+                                        game_settings.revive_in_safe_room = Some(temp)
+                                    }
+                                }
+                                ui.add_space(5.0);
+                                game_settings.show_starting_health(ui, def.starting_health);
                             }
                             LocalHealthMode::PermaDeath => {
                                 ui.label(tr("local_health_desc_1"));
@@ -542,21 +565,12 @@ impl GameSettings {
                     game_settings.max_players = Some(temp)
                 }
             });
-            ui.horizontal(|ui| {
-                ui.label(tr("starting_health"))
-                    .on_hover_text(tr("starting_health_desc"));
-                let mut temp = game_settings.starting_health.unwrap_or(def.starting_health);
-                let mut changed = false;
-                for preset in [100, 200] {
-                    changed |= ui
-                        .selectable_value(&mut temp, preset, preset.to_string())
-                        .changed();
-                }
-                changed |= ui.add(Slider::new(&mut temp, 10..=1000)).changed();
-                if changed {
-                    game_settings.starting_health = Some(temp)
-                }
-            });
+            // Players are revived with it in this mode, so it's shown next to other revive settings.
+            if game_settings.game_mode.unwrap_or(def.game_mode)
+                != GameMode::LocalHealth(LocalHealthMode::ReviveOnSpot)
+            {
+                game_settings.show_starting_health(ui, def.starting_health);
+            }
             {
                 let mut temp = game_settings.friendly_fire.unwrap_or(def.friendly_fire);
                 if ui.checkbox(&mut temp, tr("Enable-friendly-fire")).changed() {
@@ -567,6 +581,31 @@ impl GameSettings {
                 let mut temp = game_settings.share_gold.unwrap_or(def.share_gold);
                 if ui.checkbox(&mut temp, "Share Gold").changed() {
                     game_settings.share_gold = Some(temp)
+                }
+            }
+            {
+                let mut temp = game_settings.sell_items.unwrap_or(def.sell_items);
+                if ui
+                    .checkbox(&mut temp, tr("sell_items"))
+                    .on_hover_text(tr("sell_items_desc"))
+                    .changed()
+                {
+                    game_settings.sell_items = Some(temp)
+                }
+                if temp {
+                    ui.horizontal(|ui| {
+                        ui.label(tr("sell_price_percent"))
+                            .on_hover_text(tr("sell_price_percent_desc"));
+                        let mut temp = game_settings
+                            .sell_price_percent
+                            .unwrap_or(def.sell_price_percent);
+                        if ui
+                            .add(Slider::new(&mut temp, 10..=100).suffix("%"))
+                            .changed()
+                        {
+                            game_settings.sell_price_percent = Some(temp)
+                        }
+                    });
                 }
             }
             {
@@ -635,6 +674,26 @@ impl GameSettings {
             }
             if ui.button(tr("apply_default_settings")).clicked() {
                 *game_settings = GameSettings::default()
+            }
+        });
+    }
+}
+
+impl GameSettings {
+    fn show_starting_health(&mut self, ui: &mut Ui, default: u32) {
+        ui.horizontal(|ui| {
+            ui.label(tr("starting_health"))
+                .on_hover_text(tr("starting_health_desc"));
+            let mut temp = self.starting_health.unwrap_or(default);
+            let mut changed = false;
+            for preset in [100, 200] {
+                changed |= ui
+                    .selectable_value(&mut temp, preset, preset.to_string())
+                    .changed();
+            }
+            changed |= ui.add(Slider::new(&mut temp, 10..=1000)).changed();
+            if changed {
+                self.starting_health = Some(temp)
             }
         });
     }
@@ -710,10 +769,28 @@ mod test {
         assert_eq!(settings.revive_at_checkpoint, None);
         click(&ctx, &mut settings, &tr("revive_at_checkpoint"));
         assert_eq!(settings.revive_at_checkpoint, Some(false));
+        assert_eq!(settings.revive_in_safe_room, None);
+        click(&ctx, &mut settings, &tr("revive_in_safe_room"));
+        assert_eq!(settings.revive_in_safe_room, Some(false));
 
         assert_eq!(settings.starting_health, None);
         click(&ctx, &mut settings, "200");
         assert_eq!(settings.starting_health, Some(200));
+    }
+
+    #[test]
+    fn selling_can_be_turned_off() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+        let is_price_shown = |settings: &mut GameSettings| {
+            let texts = show(&ctx, settings, Vec::new());
+            texts.iter().any(|(t, _)| *t == tr("sell_price_percent"))
+        };
+
+        assert!(is_price_shown(&mut settings));
+        click(&ctx, &mut settings, &tr("sell_items"));
+        assert_eq!(settings.sell_items, Some(false));
+        assert!(!is_price_shown(&mut settings));
     }
 
     /// Lobby list relies on this to show game mode of other lobbies.
@@ -749,6 +826,8 @@ mod test {
             game_mode: Some(GameMode::LocalHealth(LocalHealthMode::ReviveOnSpot)),
             revive_time: Some(7),
             starting_health: Some(200),
+            sell_items: Some(false),
+            sell_price_percent: Some(75),
             ..Default::default()
         };
         let received: GameSettings = bitcode::decode(&bitcode::encode(&settings)).unwrap();

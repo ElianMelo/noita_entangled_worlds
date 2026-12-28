@@ -1,15 +1,24 @@
-## Noita Entangled Worlds v1.6.802 (custom build)
+## Noita Entangled Worlds v1.6.803 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
-**Everyone in the lobby needs this version.** It can't connect to the official one, or to v1.6.801.
+**Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
 
-- **Launcher**: installs the mod, shows what's new, and updates everything with one button.
-- **Revive at the Holy Mountain**: in the "Local health, revive where you died" mode, dead players also come back once a living teammate reaches a Holy Mountain, right next to that teammate. Each Holy Mountain can revive each player once. It can be turned off in the game settings.
-- Revived players now return with the **starting health** picked in the game settings instead of 50% health (but not more than their max health).
-- Dying never lowers max health in this mode anymore, so its settings for that are gone.
+**Selling, in all modes:**
+
+- Hold **G** for a second to sell the wand, potion or item in your hand for gold. The key can be changed in the mod settings in Noita.
+- Potions are priced by what's in them and how full they are, wands by their stats and spells.
+- Carried teammates, the Sampo and eggs made by spells can't be sold.
+- The host can change the sell price (50% of the value by default), or turn selling off.
+
+**Reviving, in the "Local health, revive where you died" mode:**
+
+- **Revive at the portal**: dead players come back as soon as a living teammate enters the portal to a Holy Mountain, right next to that teammate. Each Holy Mountain can do this once for each player.
+- **Revive in the safe room**: while a living teammate is inside of a Holy Mountain, hearts of dead players move there. Stand next to one to revive the player.
+- Both can be turned on and off separately in the game settings.
+- **Starting health** is now next to the other revive settings, as it's also the health that revived players return with.
 
 ## Installation
 

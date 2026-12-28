@@ -113,6 +113,15 @@ local function build_settings()
                     scope = MOD_SETTING_SCOPE_RUNTIME,
                 },
                 {
+                    id = "rebind_sell",
+                    ui_name = "Sell button",
+                    ui_description = "hold to sell the item in your hand, if the lobby allows it",
+                    value_default = "10",
+                    ui_fn = ui_get_input,
+                    is_waiting_for_input = false,
+                    scope = MOD_SETTING_SCOPE_RUNTIME,
+                },
+                {
                     id = "rebind_lspectate",
                     ui_name = "spectate left Button",
                     ui_description = "left",
