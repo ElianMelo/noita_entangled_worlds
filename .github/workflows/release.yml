@@ -49,6 +49,8 @@ jobs:
 
   build-proxy-linux:
     name: Build proxy for linux
+    # Releases of this fork are Windows only. To bring this build back, remove the line below and add the job to "needs" of the release job.
+    if: false
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +78,8 @@ jobs:
 
   build-proxy-macos:
     name: Build proxy for macos (${{ matrix.architecture }})
+    # Releases of this fork are Windows only. To bring this build back, remove the line below and add the job to "needs" of the release job.
+    if: false
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -133,7 +137,7 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
-    needs: [build-mod, build-proxy-linux, build-proxy-windows, build-proxy-macos]
+    needs: [build-mod, build-proxy-windows]
 
     steps:
       - uses: actions/checkout@v4

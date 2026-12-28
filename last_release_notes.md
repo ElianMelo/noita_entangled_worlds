@@ -13,7 +13,7 @@ Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_ent
 
 ## Installation
 
-1. Download `noita_proxy-win.zip` or `noita_proxy-linux.zip`, depending on your OS, and unpack it into a new folder.
+1. Download `noita_proxy-win.zip` and unpack it into a new folder. Only Windows is supported for now.
 2. Close Noita and launch the proxy. When it asks to install the mod, confirm: it replaces the official version of the mod with this one. There is no need to download `quant.ew.zip` manually.
 3. The host picks the game mode and starting health in the game settings before starting the lobby.
 
