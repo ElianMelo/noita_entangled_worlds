@@ -1046,6 +1046,10 @@ impl NetManager {
             settings.enemy_hp_mult.unwrap_or(def.enemy_hp_mult),
         );
         state.try_ws_write_option("game_mode", mode);
+        state.try_ws_write_option(
+            "starting_health",
+            settings.starting_health.unwrap_or(def.starting_health),
+        );
         if let GameMode::LocalHealth(mode) = mode {
             match mode {
                 LocalHealthMode::Normal => {
@@ -1092,6 +1096,25 @@ impl NetManager {
                     state.try_ws_write_option(
                         "revive_on_drop",
                         settings.revive_on_drop.unwrap_or(def.revive_on_drop),
+                    );
+                }
+                LocalHealthMode::ReviveOnSpot => {
+                    // Dead players don't become notplayers in this mode either.
+                    state.try_ws_write_option("no_notplayer", true);
+                    state.try_ws_write_option("revive_on_spot", true);
+                    state.try_ws_write_option(
+                        "revive_time",
+                        settings.revive_time.unwrap_or(def.revive_time),
+                    );
+                    state.try_ws_write_option(
+                        "global_hp_loss",
+                        settings.global_hp_loss.unwrap_or(def.global_hp_loss),
+                    );
+                    state.try_ws_write_option(
+                        "health_lost_on_revive",
+                        settings
+                            .health_lost_on_revive
+                            .unwrap_or(def.health_lost_on_revive),
                     );
                 }
                 LocalHealthMode::PvP => {

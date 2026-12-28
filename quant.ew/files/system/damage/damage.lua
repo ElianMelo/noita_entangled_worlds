@@ -64,6 +64,12 @@ function module.on_local_player_spawn(my_player)
         })
     end
     ComponentSetValue2(damage_model, "wait_for_kill_flag_on_death", true)
+
+    local starting_hp = util.get_starting_hp()
+    if ctx.is_host and starting_hp ~= nil then
+        module.set_max_health(starting_hp)
+        module.set_health(starting_hp)
+    end
 end
 
 function module.on_world_update_client()

@@ -51,7 +51,11 @@ function module.on_world_update()
         if
             (ctx.my_id == peer_id and (ctx.spectating_over_peer_id == nil or ctx.spectating_over_peer_id == peer_id))
             or EntityHasTag(player_data.entity, "polymorphed_cessation")
-            or (EntityHasTag(player_data.entity, "ew_notplayer") and ctx.proxy_opt.no_notplayer)
+            or (
+                EntityHasTag(player_data.entity, "ew_notplayer")
+                and ctx.proxy_opt.no_notplayer
+                and not ctx.proxy_opt.revive_on_spot
+            )
             or player_data.dc
             or (
                 ctx.proxy_opt.pvp

@@ -46,6 +46,8 @@ pub struct GameSettings {
     pub timed: Option<bool>,
     pub local_health_alternate_dont_run: Option<bool>,
     pub revive_on_drop: Option<bool>,
+    pub revive_time: Option<u32>,
+    pub starting_health: Option<u32>,
 }
 
 pub struct DefaultSettings {
@@ -81,6 +83,8 @@ pub struct DefaultSettings {
     pub timed: bool,
     pub local_health_alternate_dont_run: bool,
     pub revive_on_drop: bool,
+    pub revive_time: u32,
+    pub starting_health: u32,
 }
 
 impl Default for DefaultSettings {
@@ -118,6 +122,8 @@ impl Default for DefaultSettings {
             timed: true,
             local_health_alternate_dont_run: false,
             revive_on_drop: false,
+            revive_time: 3,
+            starting_health: 100,
         }
     }
 }
@@ -128,6 +134,7 @@ pub enum LocalHealthMode {
     Alternate,
     PermaDeath,
     PvP,
+    ReviveOnSpot,
 }
 
 #[derive(Debug, Decode, Encode, Clone, Serialize, Deserialize, PartialEq, Eq, Copy)]
@@ -144,6 +151,7 @@ impl GameMode {
             GameMode::LocalHealth(LocalHealthMode::Alternate) => Color32::GREEN,
             GameMode::LocalHealth(LocalHealthMode::PermaDeath) => Color32::ORANGE,
             GameMode::LocalHealth(LocalHealthMode::PvP) => Color32::RED,
+            GameMode::LocalHealth(LocalHealthMode::ReviveOnSpot) => Color32::LIGHT_GREEN,
         }
     }
 }
@@ -156,6 +164,7 @@ impl Display for GameMode {
             GameMode::LocalHealth(LocalHealthMode::Alternate) => "LocalAlternate",
             GameMode::LocalHealth(LocalHealthMode::PermaDeath) => "LocalPermadeath",
             GameMode::LocalHealth(LocalHealthMode::PvP) => "PvP",
+            GameMode::LocalHealth(LocalHealthMode::ReviveOnSpot) => "LocalReviveOnSpot",
         };
         write!(f, "{desc}")
     }
@@ -171,6 +180,7 @@ impl FromStr for GameMode {
             "LocalAlternate" => Ok(GameMode::LocalHealth(LocalHealthMode::Alternate)),
             "LocalPermadeath" => Ok(GameMode::LocalHealth(LocalHealthMode::PermaDeath)),
             "PvP" => Ok(GameMode::LocalHealth(LocalHealthMode::PvP)),
+            "LocalReviveOnSpot" => Ok(GameMode::LocalHealth(LocalHealthMode::ReviveOnSpot)),
             _ => Err(()),
         }
     }
@@ -205,6 +215,13 @@ impl GameSettings {
                         || ui
                             .radio_value(
                                 &mut temp,
+                                GameMode::LocalHealth(LocalHealthMode::ReviveOnSpot),
+                                tr("Local-health-revive-on-spot"),
+                            )
+                            .changed()
+                        || ui
+                            .radio_value(
+                                &mut temp,
                                 GameMode::LocalHealth(LocalHealthMode::PermaDeath),
                                 tr("Local-health-perma"),
                             )
@@ -232,7 +249,7 @@ impl GameSettings {
                             let mut temp = game_settings
                                 .health_per_player
                                 .unwrap_or(def.health_per_player);
-                            if ui.add(Slider::new(&mut temp, 0..=100)).changed() {
+                            if ui.add(Slider::new(&mut temp, 0..=1000)).changed() {
                                 game_settings.health_per_player = Some(temp)
                             }
                         }
@@ -304,6 +321,35 @@ impl GameSettings {
                                         game_settings.revive_on_drop.unwrap_or(def.revive_on_drop);
                                     if ui.checkbox(&mut temp, tr("revive_on_drop")).changed() {
                                         game_settings.revive_on_drop = Some(temp)
+                                    }
+                                }
+                            }
+                            LocalHealthMode::ReviveOnSpot => {
+                                ui.label(tr("local_health_desc_1"));
+                                ui.label(tr("revive_on_spot_desc"));
+                                ui.add_space(5.0);
+                                ui.label(tr("revive_time"));
+                                {
+                                    let mut temp =
+                                        game_settings.revive_time.unwrap_or(def.revive_time);
+                                    if ui.add(Slider::new(&mut temp, 1..=30)).changed() {
+                                        game_settings.revive_time = Some(temp)
+                                    }
+                                }
+                                ui.label(tr("Health-percent-lost-on-reviving"));
+                                {
+                                    let mut temp = game_settings
+                                        .health_lost_on_revive
+                                        .unwrap_or(def.health_lost_on_revive);
+                                    if ui.add(Slider::new(&mut temp, 0..=100)).changed() {
+                                        game_settings.health_lost_on_revive = Some(temp)
+                                    }
+                                }
+                                {
+                                    let mut temp =
+                                        game_settings.global_hp_loss.unwrap_or(def.global_hp_loss);
+                                    if ui.checkbox(&mut temp, tr("global_hp_loss")).changed() {
+                                        game_settings.global_hp_loss = Some(temp)
                                     }
                                 }
                             }
@@ -497,6 +543,21 @@ impl GameSettings {
                     game_settings.max_players = Some(temp)
                 }
             });
+            ui.horizontal(|ui| {
+                ui.label(tr("starting_health"))
+                    .on_hover_text(tr("starting_health_desc"));
+                let mut temp = game_settings.starting_health.unwrap_or(def.starting_health);
+                let mut changed = false;
+                for preset in [100, 200] {
+                    changed |= ui
+                        .selectable_value(&mut temp, preset, preset.to_string())
+                        .changed();
+                }
+                changed |= ui.add(Slider::new(&mut temp, 10..=1000)).changed();
+                if changed {
+                    game_settings.starting_health = Some(temp)
+                }
+            });
             {
                 let mut temp = game_settings.friendly_fire.unwrap_or(def.friendly_fire);
                 if ui.checkbox(&mut temp, tr("Enable-friendly-fire")).changed() {
@@ -577,5 +638,115 @@ impl GameSettings {
                 *game_settings = GameSettings::default()
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::{GameMode, GameSettings, LocalHealthMode};
+    use crate::lang::tr;
+    use eframe::egui::{
+        CentralPanel, Context, Event, Modifiers, PointerButton, Pos2, RawInput, Shape,
+    };
+
+    fn collect_texts(shape: &Shape, texts: &mut Vec<(String, Pos2)>) {
+        match shape {
+            Shape::Text(text) => texts.push((
+                text.galley.text().to_string(),
+                text.visual_bounding_rect().center(),
+            )),
+            Shape::Vec(shapes) => shapes.iter().for_each(|s| collect_texts(s, texts)),
+            _ => {}
+        }
+    }
+
+    /// Runs a single frame of the editor, returns all texts on the screen and where they are.
+    fn show(ctx: &Context, settings: &mut GameSettings, events: Vec<Event>) -> Vec<(String, Pos2)> {
+        let input = RawInput {
+            events,
+            ..Default::default()
+        };
+        let output = ctx.run(input, |ctx| {
+            CentralPanel::default().show(ctx, |ui| settings.show_editor(ui, true));
+        });
+        let mut texts = Vec::new();
+        for clipped in &output.shapes {
+            collect_texts(&clipped.shape, &mut texts);
+        }
+        texts
+    }
+
+    fn click(ctx: &Context, settings: &mut GameSettings, text: &str) {
+        let texts = show(ctx, settings, Vec::new());
+        let (_, pos) = texts
+            .iter()
+            .find(|(t, _)| t == text)
+            .unwrap_or_else(|| panic!("{text:?} isn't on the screen: {texts:?}"));
+        for pressed in [true, false] {
+            let button = Event::PointerButton {
+                pos: *pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            show(ctx, settings, vec![Event::PointerMoved(*pos), button]);
+        }
+    }
+
+    #[test]
+    fn revive_mode_and_starting_health_can_be_picked() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+
+        click(&ctx, &mut settings, &tr("Local-health-revive-on-spot"));
+        assert_eq!(
+            settings.game_mode,
+            Some(GameMode::LocalHealth(LocalHealthMode::ReviveOnSpot))
+        );
+        let texts = show(&ctx, &mut settings, Vec::new());
+        assert!(texts.iter().any(|(t, _)| *t == tr("revive_time")));
+
+        assert_eq!(settings.starting_health, None);
+        click(&ctx, &mut settings, "200");
+        assert_eq!(settings.starting_health, Some(200));
+    }
+
+    /// Lobby list relies on this to show game mode of other lobbies.
+    #[test]
+    fn game_mode_survives_lobby_data() {
+        for mode in [
+            GameMode::SharedHealth,
+            GameMode::LocalHealth(LocalHealthMode::Normal),
+            GameMode::LocalHealth(LocalHealthMode::Alternate),
+            GameMode::LocalHealth(LocalHealthMode::PermaDeath),
+            GameMode::LocalHealth(LocalHealthMode::PvP),
+            GameMode::LocalHealth(LocalHealthMode::ReviveOnSpot),
+        ] {
+            assert_eq!(mode.to_string().parse(), Ok(mode));
+        }
+    }
+
+    #[test]
+    fn settings_saved_by_official_version_still_load() {
+        let settings: GameSettings =
+            ron::from_str("(seed: 5, game_mode: Some(LocalHealth(Alternate)))").unwrap();
+        assert_eq!(
+            settings.game_mode,
+            Some(GameMode::LocalHealth(LocalHealthMode::Alternate))
+        );
+        assert_eq!(settings.starting_health, None);
+        assert_eq!(settings.revive_time, None);
+    }
+
+    #[test]
+    fn new_settings_reach_other_players() {
+        let settings = GameSettings {
+            game_mode: Some(GameMode::LocalHealth(LocalHealthMode::ReviveOnSpot)),
+            revive_time: Some(7),
+            starting_health: Some(200),
+            ..Default::default()
+        };
+        let received: GameSettings = bitcode::decode(&bitcode::encode(&settings)).unwrap();
+        assert_eq!(received, settings);
     }
 }

@@ -133,6 +133,16 @@ function util.set_ent_air(entity, air_data)
     end
 end
 
+-- Health (in game units, 1 = 25 displayed hp) that player should start a new run with.
+-- Returns nil if health shouldn't be touched: either the run is being continued, or the setting is at game's default.
+function util.get_starting_hp()
+    local starting_health = ctx.proxy_opt.starting_health
+    if not ctx.is_new_run or starting_health == nil or starting_health == 100 then
+        return nil
+    end
+    return starting_health / 25
+end
+
 function util.get_ent_health_cap(entity)
     local damage_model = EntityGetFirstComponentIncludingDisabled(entity, "DamageModelComponent")
     if damage_model == nil then

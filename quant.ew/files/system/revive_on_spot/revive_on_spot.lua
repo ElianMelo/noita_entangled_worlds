@@ -1,0 +1,163 @@
+-- "Revive where you died" mode: a dead player leaves a marker at the place of death,
+-- and is revived there once a living teammate has stood next to it for long enough.
+--
+-- The dead player's own game decides when the revive happens, everyone else only gets told the progress.
+
+local rpc = net.new_rpc_namespace()
+
+local module = {}
+
+module.marker_path = "mods/quant.ew/files/system/revive_on_spot/revive_marker.xml"
+
+-- Part of max hp that revived players come back with.
+module.revived_hp_fraction = 0.5
+
+-- How close a teammate has to be to the marker, in pixels.
+local REVIVE_RADIUS = 28
+-- Players often die mid-air, the marker drops down to the ground if it's at most this far below.
+local MAX_DROP = 256
+-- Distance between the center of the marker and the ground.
+local MARKER_HEIGHT = 6
+-- Progress is lost slower than it's gained, so being knocked away for a moment doesn't start it over.
+local DECAY_PER_FRAME = 0.5
+local PROGRESS_SEND_INTERVAL = 6
+
+local gui = GuiCreate()
+
+local progress_frames = 0
+local last_sent_progress = 0
+
+local function frames_to_revive()
+    return math.max(1, (ctx.proxy_opt.revive_time or 3) * 60)
+end
+
+function module.find_marker_pos(x, y)
+    local did_hit, _, hit_y = RaytraceSurfacesAndLiquiform(x, y, x, y + MAX_DROP)
+    if did_hit then
+        return x, hit_y - MARKER_HEIGHT
+    end
+    return x, y
+end
+
+local function can_revive(peer_id, player_data)
+    return peer_id ~= ctx.my_id
+        and not player_data.dc
+        and EntityGetIsAlive(player_data.entity)
+        and not EntityHasTag(player_data.entity, "ew_notplayer")
+        and (player_data.status == nil or player_data.status.is_alive)
+end
+
+local function is_teammate_near(x, y)
+    for peer_id, player_data in pairs(ctx.players) do
+        if can_revive(peer_id, player_data) then
+            local px, py = EntityGetTransform(player_data.entity)
+            if px ~= nil then
+                local dx, dy = px - x, py - y
+                if dx * dx + dy * dy <= REVIVE_RADIUS * REVIVE_RADIUS then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+function rpc.set_progress(progress)
+    ctx.rpc_player_data.revive_progress = progress
+end
+
+local function share_progress(progress)
+    ctx.my_player.revive_progress = progress
+    if progress ~= last_sent_progress and GameGetFrameNum() % PROGRESS_SEND_INTERVAL == 0 then
+        last_sent_progress = progress
+        rpc.set_progress(progress)
+    end
+end
+
+-- Has to be called every frame while the local player is dead. Returns true once they should be revived.
+function module.update_dead_player()
+    local x, y = EntityGetTransform(ctx.my_player.entity)
+    if x == nil then
+        return false
+    end
+    if is_teammate_near(x, y) then
+        progress_frames = progress_frames + 1
+    else
+        progress_frames = math.max(0, progress_frames - DECAY_PER_FRAME)
+    end
+    share_progress(math.min(1, progress_frames / frames_to_revive()))
+    return progress_frames >= frames_to_revive()
+end
+
+-- Called both on death and on revive, so that progress never carries over to the next death.
+function module.reset_progress()
+    progress_frames = 0
+    last_sent_progress = 0
+    ctx.my_player.revive_progress = 0
+    rpc.reset_progress()
+end
+
+rpc.opts_reliable()
+function rpc.reset_progress()
+    ctx.rpc_player_data.revive_progress = 0
+end
+
+rpc.opts_reliable()
+rpc.opts_everywhere()
+function rpc.clear_revive_spot(x, y)
+    -- Terrain could have fallen on top of the marker, make some space for the player.
+    LoadPixelScene("mods/quant.ew/files/system/local_health/revive.png", "", x - 6, y - 13, "", true, true)
+end
+
+function module.clear_revive_spot(x, y)
+    rpc.clear_revive_spot(math.floor(x), math.floor(y))
+end
+
+local function world2gui(x, y)
+    local w, h = GuiGetScreenDimensions(gui)
+    local scale = w
+        / (MagicNumbersGetValue("VIRTUAL_RESOLUTION_X") + MagicNumbersGetValue("VIRTUAL_RESOLUTION_OFFSET_X"))
+    local cam_x, cam_y = GameGetCameraPos()
+    return w / 2 + scale * (x - cam_x), h / 2 + scale * (y - cam_y)
+end
+
+local function draw_marker_label(player_data)
+    local x, y = EntityGetTransform(player_data.entity)
+    if x == nil then
+        return
+    end
+    local text = player_data.name or ""
+    local progress = player_data.revive_progress or 0
+    if progress > 0 then
+        text = text .. " - reviving " .. math.floor(progress * 100) .. "%"
+    end
+    local gui_x, gui_y = world2gui(x, y - 18)
+    local text_w, text_h = GuiGetTextDimensions(gui, text)
+    GuiText(gui, gui_x - text_w / 2, gui_y - text_h, text)
+end
+
+local function draw_hint()
+    local seconds = ctx.proxy_opt.revive_time or 3
+    local text = "You died. A teammate can revive you by standing next to your heart for " .. seconds .. "s"
+    local w, h = GuiGetScreenDimensions(gui)
+    local text_w, text_h = GuiGetTextDimensions(gui, text)
+    GuiText(gui, w - 2 - text_w, h - 1 - text_h, text)
+end
+
+function module.on_world_update()
+    GuiStartFrame(gui)
+    GuiZSet(gui, 11)
+    if GameHasFlagRun("ending_game_completed") then
+        return
+    end
+    for _, player_data in pairs(ctx.players) do
+        if EntityGetIsAlive(player_data.entity) and EntityHasTag(player_data.entity, "ew_notplayer") then
+            draw_marker_label(player_data)
+        end
+    end
+    if GameHasFlagRun("ew_flag_notplayer_active") then
+        draw_hint()
+    end
+end
+
+return module

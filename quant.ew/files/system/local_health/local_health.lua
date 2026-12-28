@@ -21,6 +21,11 @@ if ctx.proxy_opt.pvp then
     pvp = dofile_once("mods/quant.ew/files/system/pvp/pvp.lua")
 end
 
+local revive_on_spot
+if ctx.proxy_opt.revive_on_spot then
+    revive_on_spot = dofile_once("mods/quant.ew/files/system/revive_on_spot/revive_on_spot.lua")
+end
+
 util.add_cross_call("ew_damage_message", function(message, entity_thats_responsible)
     last_damage_info = { GameGetFrameNum(), message, entity_thats_responsible }
     if ctx.proxy_opt.pvp then
@@ -306,9 +311,11 @@ local function reset_cast_state_if_has_any_other_item(player_data)
     end
 end
 
-local function fake_polymorph_into_entity(entity_path)
+local function fake_polymorph_into_entity(entity_path, x, y)
     local player_entity = ctx.my_player.entity
-    local x, y = EntityGetTransform(player_entity)
+    if x == nil then
+        x, y = EntityGetTransform(player_entity)
+    end
     local notplayer = EntityLoad(entity_path, x, y)
     np.SetPlayerEntity(notplayer)
 
@@ -340,7 +347,24 @@ function fake_unpolymorph()
     return player_entity
 end
 
+-- Undoes what `no_notplayer` did.
+local function revive_from_no_notplayer()
+    GameRemoveFlagRun("ew_flag_notplayer_active")
+    GameRemoveFlagRun("ew_flag_heart_picked_up")
+    local ent_rev = fake_unpolymorph()
+    remove_stuff(ent_rev)
+    polymorph.switch_entity(ent_rev)
+    spectate.disable_throwing(false, ctx.my_player.entity)
+    reduce_hp()
+end
+
 local function no_notplayer()
+    if ctx.proxy_opt.revive_on_spot then
+        local x, y = revive_on_spot.find_marker_pos(EntityGetTransform(ctx.my_player.entity))
+        polymorph.switch_entity(fake_polymorph_into_entity(revive_on_spot.marker_path, x, y))
+        revive_on_spot.reset_progress()
+        return
+    end
     local entity_name
     if ctx.proxy_opt.local_health_alternate_dont_run then
         entity_name = "mods/quant.ew/files/system/heart_statue/heart_statue.xml"
@@ -528,6 +552,10 @@ function module.on_local_player_spawn(my_player)
     if damage_model ~= nil then
         ComponentSetValue2(damage_model, "wait_for_kill_flag_on_death", true)
     end
+    local starting_hp = util.get_starting_hp()
+    if starting_hp ~= nil then
+        util.set_ent_health(my_player.entity, { starting_hp, starting_hp })
+    end
     ctx.my_player.status = { is_alive = true }
 
     util.ensure_component_present(my_player.entity, "LuaComponent", "ew_player_damage", {
@@ -592,13 +620,7 @@ function module.on_world_update()
         end
 
         if revive_anywhere then
-            GameRemoveFlagRun("ew_flag_notplayer_active")
-            GameRemoveFlagRun("ew_flag_heart_picked_up")
-            local ent_rev = fake_unpolymorph()
-            remove_stuff(ent_rev)
-            polymorph.switch_entity(ent_rev)
-            spectate.disable_throwing(false, ctx.my_player.entity)
-            reduce_hp()
+            revive_from_no_notplayer()
             first = false
         else
             local x, y = EntityGetTransform(ctx.my_player.entity)
@@ -607,19 +629,30 @@ function module.on_world_update()
                 if ent_filename == "data/entities/items/pickup/heart_fullhp.xml"
                     or ent_filename == "data/entities/items/pickup/heart_fullhp_temple.xml"
                 then
-                    GameRemoveFlagRun("ew_flag_notplayer_active")
-                    GameRemoveFlagRun("ew_flag_heart_picked_up")
                     EntityKill(ent)
-                    local ent_rev = fake_unpolymorph()
-                    remove_stuff(ent_rev)
-                    polymorph.switch_entity(ent_rev)
-                    spectate.disable_throwing(false, ctx.my_player.entity)
-                    reduce_hp()
+                    revive_from_no_notplayer()
                     first = false
                     break
                 end
             end
         end
+    end
+
+    if
+        ctx.proxy_opt.revive_on_spot
+        and notplayer_active
+        and EntityHasTag(ctx.my_player.entity, "ew_notplayer")
+        and revive_on_spot.update_dead_player()
+    then
+        local x, y = EntityGetTransform(ctx.my_player.entity)
+        rpc.revive_message()
+        revive_on_spot.clear_revive_spot(x, y)
+        revive_from_no_notplayer()
+        local _, max_hp = util.get_ent_health(ctx.my_player.entity)
+        util.set_ent_health(ctx.my_player.entity, { max_hp * revive_on_spot.revived_hp_fraction, max_hp })
+        -- Short protection, as whatever killed the player is likely still there.
+        do_switch_effect(true)
+        revive_on_spot.reset_progress()
     end
 
     local hp_new, max_hp_new, has_hp = util.get_ent_health(ctx.my_player.entity)
@@ -641,7 +674,7 @@ function module.on_world_update()
         end
         player_died()
     end
-    if ctx.proxy_opt.no_notplayer and first and notplayer_active then
+    if ctx.proxy_opt.no_notplayer and not ctx.proxy_opt.revive_on_spot and first and notplayer_active then
         GuiStartFrame(gui)
         local w, h = GuiGetScreenDimensions(gui)
         local note = "Have your friend find your Heart Statue at last point of death, throw at full HP pickup to revive"

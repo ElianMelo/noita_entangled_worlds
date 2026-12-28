@@ -77,6 +77,9 @@ local function load_modules()
         ctx.load_system("spectator_helps")
         ctx.load_system("end_fight")
         ctx.load_system("heart_statue")
+        if ctx.proxy_opt.revive_on_spot then
+            ctx.load_system("revive_on_spot")
+        end
     end
 
     ctx.dofile_and_add_hooks("mods/quant.ew/files/system/nickname.lua")
@@ -418,7 +421,9 @@ function OnPlayerSpawned(player_entity) -- This runs when player entity has been
         EntityAddTag(player_entity, "homing_target")
     end
 
-    if GlobalsGetValue("ew_player_count", "") == "" then
+    -- This global is saved with the world, so it's only missing when the run has just been started.
+    ctx.is_new_run = GlobalsGetValue("ew_player_count", "") == ""
+    if ctx.is_new_run then
         GlobalsSetValue("ew_player_count", "1")
     end
 
