@@ -49,24 +49,11 @@ function module.get_gun_of(file)
     return GUN_BY_ENEMY[enemy]
 end
 
--- Everyone sees the enemy die, but only its owner makes the drop. It's synced to others like any other item.
-local function is_mine(entity)
-    -- Enemies that were killed far away get killed again for those who come there later.
-    if EntityHasTag(entity, "ew_no_enemy_sync") then
-        return false
-    end
-    for _, var in ipairs(EntityGetComponentIncludingDisabled(entity, "VariableStorageComponent") or {}) do
-        if ComponentGetValue2(var, "name") == "ew_gid_lid" then
-            return ComponentGetValue2(var, "value_bool")
-        end
-    end
-    return false
-end
-
 -- Called by entity_sync_helper, while the entity is still there.
+-- Everyone sees the enemy die, but only its owner makes the drop. It's synced to others like any other item.
 function module.enemy_died(entity, x, y, file)
     local gun = module.get_gun_of(file)
-    if gun == nil or not is_mine(entity) then
+    if gun == nil or not util.is_my_enemy(entity) then
         return
     end
     SetRandomSeed(x + GameGetFrameNum(), y + entity)

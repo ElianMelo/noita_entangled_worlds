@@ -1,6 +1,10 @@
 use super::{omni::OmniPeerId, world::WorldNetMessage};
 use crate::net::world::world_model::{ChunkCoord, ChunkData};
-use crate::{GameSettings, player_cosmetics::PlayerPngDesc};
+use crate::{
+    GameSettings,
+    player_cosmetics::PlayerPngDesc,
+    roguelite::{Earned, Levels, Progress},
+};
 use bitcode::{Decode, Encode};
 use rustc_hash::FxHashMap;
 
@@ -16,13 +20,24 @@ pub(crate) struct MessageRequest<T> {
 pub(crate) enum NetMsg {
     Welcome,
     RequestMods,
-    Mods { mods: Vec<String> },
+    Mods {
+        mods: Vec<String>,
+    },
     EndRun,
     Kick,
-    PeerDisconnected { id: OmniPeerId },
-    StartGame { settings: GameSettings, init: bool },
-    ModRaw { data: Vec<u8> },
-    ModCompressed { data: Vec<u8> },
+    PeerDisconnected {
+        id: OmniPeerId,
+    },
+    StartGame {
+        settings: GameSettings,
+        init: bool,
+    },
+    ModRaw {
+        data: Vec<u8>,
+    },
+    ModCompressed {
+        data: Vec<u8>,
+    },
     WorldMessage(WorldNetMessage),
     PlayerColor(PlayerPngDesc, bool, Option<OmniPeerId>, String),
     RemoteMsg(shared::RemoteMessage),
@@ -38,6 +53,17 @@ pub(crate) enum NetMsg {
     AudioData(Vec<Vec<u8>>, bool, i32, i32, f32),
     MapData(FxHashMap<ChunkCoord, ChunkData>),
     MatData(FxHashMap<u16, u32>),
+    /// To the host, something that gives coins for the upgrade tree has happened.
+    RogueliteEarned(Earned),
+    /// To the host, a player has started the game.
+    RogueliteRunStarted,
+    /// From the host.
+    RogueliteState {
+        enabled: bool,
+        progress: Progress,
+        run_levels: Levels,
+        gained: u32,
+    },
 }
 
 impl From<MessageRequest<WorldNetMessage>> for MessageRequest<NetMsg> {

@@ -81,6 +81,11 @@ if ctx.proxy_opt.gun_drops then
     gun_drops = dofile_once("mods/quant.ew/files/system/gun_drops/gun_drops.lua")
 end
 
+local roguelite
+if ctx.proxy_opt.roguelite then
+    roguelite = dofile_once("mods/quant.ew/files/system/roguelite/roguelite.lua")
+end
+
 local thrown = {}
 
 local dead = {}
@@ -174,6 +179,9 @@ util.add_cross_call("ew_death_notify", function(entity, wait_on_kill, x, y, file
     table.insert(dead, { entity, wait_on_kill, x, y, file, responsible })
     if gun_drops ~= nil then
         gun_drops.enemy_died(entity, x, y, file)
+    end
+    if roguelite ~= nil then
+        roguelite.enemy_died(entity, file, responsible)
     end
 end)
 

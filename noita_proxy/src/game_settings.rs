@@ -7,6 +7,7 @@ use std::fmt::Display;
 use std::str::FromStr;
 
 use super::tr;
+use crate::roguelite::Levels;
 
 #[derive(Debug, Decode, Encode, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
@@ -54,6 +55,10 @@ pub struct GameSettings {
     pub revive_at_checkpoint: Option<bool>,
     pub revive_in_safe_room: Option<bool>,
     pub starting_health: Option<u32>,
+    pub roguelite: Option<bool>,
+    /// Upgrades that are active in the run. Filled by the host from its own save file.
+    #[serde(skip)]
+    pub roguelite_levels: Levels,
 }
 
 pub struct DefaultSettings {
@@ -97,6 +102,7 @@ pub struct DefaultSettings {
     pub revive_at_checkpoint: bool,
     pub revive_in_safe_room: bool,
     pub starting_health: u32,
+    pub roguelite: bool,
 }
 
 impl Default for DefaultSettings {
@@ -142,6 +148,7 @@ impl Default for DefaultSettings {
             revive_at_checkpoint: true,
             revive_in_safe_room: true,
             starting_health: 100,
+            roguelite: false,
         }
     }
 }
@@ -563,6 +570,18 @@ impl GameSettings {
                 }
             }
             ui.add_space(10.0);
+            ui.label(tr("tree_title"));
+            {
+                let mut temp = game_settings.roguelite.unwrap_or(def.roguelite);
+                if ui
+                    .checkbox(&mut temp, tr("roguelite"))
+                    .on_hover_text(tr("roguelite_desc"))
+                    .changed()
+                {
+                    game_settings.roguelite = Some(temp)
+                }
+            }
+            ui.add_space(10.0);
             ui.label("Player settings");
             ui.horizontal(|ui| {
                 ui.label(tr("connect_settings_max_players"));
@@ -729,7 +748,7 @@ impl GameSettings {
 
 #[cfg(test)]
 mod test {
-    use super::{GameMode, GameSettings, LocalHealthMode};
+    use super::{DefaultSettings, GameMode, GameSettings, LocalHealthMode};
     use crate::lang::tr;
     use eframe::egui::{
         CentralPanel, Context, Event, Modifiers, PointerButton, Pos2, RawInput, Shape,
@@ -831,6 +850,15 @@ mod test {
         assert!(!texts.iter().any(|(t, _)| *t == tr("gun_drop_chance")));
     }
 
+    #[test]
+    fn upgrade_tree_is_off_until_it_is_turned_on() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+        assert!(!DefaultSettings::default().roguelite);
+        click(&ctx, &mut settings, &tr("roguelite"));
+        assert_eq!(settings.roguelite, Some(true));
+    }
+
     /// Lobby list relies on this to show game mode of other lobbies.
     #[test]
     fn game_mode_survives_lobby_data() {
@@ -868,6 +896,8 @@ mod test {
             sell_price_percent: Some(75),
             gun_drops: Some(false),
             gun_drop_chance: Some(80),
+            roguelite: Some(true),
+            roguelite_levels: [("mana_max".to_string(), 1)].into(),
             ..Default::default()
         };
         let received: GameSettings = bitcode::decode(&bitcode::encode(&settings)).unwrap();

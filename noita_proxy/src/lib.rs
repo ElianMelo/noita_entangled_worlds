@@ -29,6 +29,7 @@ mod audio_settings;
 mod game_map;
 mod game_settings;
 mod player_settings;
+mod roguelite;
 
 mod cli;
 

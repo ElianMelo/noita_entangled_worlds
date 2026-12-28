@@ -59,7 +59,8 @@ end
 
 -- Players come back with the starting health picked in the lobby, but never with more than their max hp.
 function module.get_revived_hp(max_hp)
-    return math.min(max_hp, (ctx.proxy_opt.starting_health or 100) / 25)
+    local health = (ctx.proxy_opt.starting_health or 100) + (ctx.proxy_opt.roguelite_max_health or 0)
+    return math.min(max_hp, health / 25)
 end
 
 local function can_revive(peer_id, player_data)

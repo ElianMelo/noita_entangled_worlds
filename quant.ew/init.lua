@@ -115,6 +115,9 @@ local function load_modules()
     if ctx.proxy_opt.sell_items then
         ctx.load_system("sell_items")
     end
+    if ctx.proxy_opt.roguelite then
+        ctx.load_system("roguelite")
+    end
     ctx.load_system("extra_genomes")
     ctx.load_system("game_effect_sync")
     ctx.load_system("orb_sync")
@@ -369,6 +372,7 @@ function OnProjectileFiredPost(
             ComponentSetValue2(vel, "mVelocity", x * m, y * m)
         end
     end
+    ctx.hook.on_projectile_fired_post(shooter_id, projectile_id)
 end
 
 util.add_cross_call("ew_is_wand_pickup", function()

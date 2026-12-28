@@ -58,6 +58,20 @@ function util.do_i_own(ent)
     return gid == nil or ComponentGetValue2(gid, "value_bool")
 end
 
+-- Everyone sees enemies die, but every enemy belongs to only one player.
+function util.is_my_enemy(entity)
+    -- Enemies that were killed far away get killed again for those who come there later.
+    if EntityHasTag(entity, "ew_no_enemy_sync") then
+        return false
+    end
+    for _, var in ipairs(EntityGetComponentIncludingDisabled(entity, "VariableStorageComponent") or {}) do
+        if ComponentGetValue2(var, "name") == "ew_gid_lid" then
+            return ComponentGetValue2(var, "value_bool")
+        end
+    end
+    return false
+end
+
 function util.tpcall(fn, ...)
     local res = { xpcall(fn, debug.traceback, ...) }
     if not res[1] then

@@ -197,3 +197,129 @@ No-public-lobbies-at-the-moment = No public lobbies at the moment :(
 Lobby-list-pending = Lobby list pending...
 Refresh = Refresh
 Lobby-list = Lobby list
+
+## Upgrade tree
+
+roguelite = Usar a árvore de melhorias
+roguelite_desc = Todos ganham moedas para o time: ao matar inimigos, pegar varinhas, escolher perks, comprar coisas em lojas e chegar a novos níveis. O host gasta as moedas em melhorias que deixam as próximas partidas mais fáceis. As moedas e as melhorias ficam salvas no computador do host, e não são perdidas quando a partida acaba.
+tree_title = Árvore de Melhorias
+tree_upgrades = Melhorias
+tree_total_earned = Moedas ganhas até agora
+tree_use = Usar a árvore neste lobby
+tree_reset_view = Centralizar
+tree_off = A árvore está desligada: esta partida não usa melhorias e não dá moedas. Você ainda pode ligá-la.
+tree_off_until_next_run = A árvore está desligada nesta partida. Se você ligar agora, ela começa a valer na próxima.
+tree_off_client = O host não ligou a árvore nesta partida.
+tree_client = Esta é a árvore do host. Todos ganham moedas para ela, e o host escolhe as melhorias.
+tree_next_run = A partida já começou. O que você comprar agora começa a valer na próxima.
+tree_before_run = Clique em uma melhoria para comprar. Arraste para mover, use a roda do mouse para dar zoom.
+tree_now = Agora
+tree_next = Próximo nível
+tree_pending = Começa a valer na próxima partida
+tree_max = MÁX
+tree_max_desc = Nível máximo alcançado
+tree_unlocked = Todos têm desde o começo
+tree_buy = Clique para comprar por { $v } moedas
+tree_cost = Custa { $v } moedas
+tree_locked = Precisa de { $v } antes
+tree_missing = { $v ->
+    [one] Falta { $v } moeda
+   *[other] Faltam { $v } moedas
+}
+
+tree_wand_offer = Oferenda de Varinhas
+tree_wand_offer_desc = Cada jogador pode escolher uma entre várias varinhas aleatórias no começo da partida.
+tree_wand_offer_effect = escolha 1 de 3 varinhas
+tree_offer_choices = Mais Opções
+tree_offer_choices_desc = Mais varinhas para escolher no começo.
+tree_offer_choices_effect = +{ $v } { $v ->
+    [one] varinha
+   *[other] varinhas
+}
+tree_offer_tier = Varinhas Melhores
+tree_offer_tier_desc = As varinhas oferecidas são como as encontradas mais fundo no mundo.
+tree_offer_tier_effect = varinhas de { $v } { $v ->
+    [one] nível
+   *[other] níveis
+} mais fundo
+tree_start_spells = Bolsa de Feitiços
+tree_start_spells_desc = Todos começam com feitiços aleatórios no inventário.
+tree_start_spells_effect = { $v } { $v ->
+    [one] feitiço
+   *[other] feitiços
+}
+tree_mana_max = Mana Profunda
+tree_mana_max_desc = As varinhas ganham mais mana quando alguém as pega pela primeira vez.
+tree_mana_max_effect = +{ $v }% de mana máxima
+tree_mana_charge = Fluxo de Mana
+tree_mana_charge_desc = As varinhas recarregam mana mais rápido, a partir da primeira vez que alguém as pega.
+tree_mana_charge_effect = +{ $v }% de recarga de mana
+tree_cast_speed = Mãos Rápidas
+tree_cast_speed_desc = Menos espera entre os tiros, com todas as varinhas.
+tree_cast_speed_effect = -{ $v }% de atraso e de tempo de recarga
+tree_wand_slots = Varinhas Longas
+tree_wand_slots_desc = As varinhas ganham mais espaços para feitiços quando alguém as pega pela primeira vez.
+tree_wand_slots_effect = +{ $v } { $v ->
+    [one] espaço
+   *[other] espaços
+}
+tree_max_health = Vitalidade
+tree_max_health_desc = Todos começam com mais vida.
+tree_max_health_effect = +{ $v } de vida máxima
+tree_resist = Manto Grosso
+tree_resist_desc = Todos recebem menos dano.
+tree_resist_effect = -{ $v }% de dano recebido
+tree_levitation = Pés Leves
+tree_levitation_desc = A levitação dura mais.
+tree_levitation_effect = +{ $v }% de levitação
+tree_move_speed = Botas Velozes
+tree_move_speed_desc = Todos correm mais rápido.
+tree_move_speed_effect = +{ $v }% de velocidade
+tree_start_potion = Presente do Alquimista
+tree_start_potion_desc = Todos começam com poções aleatórias, além da poção de sempre.
+tree_start_potion_effect = +{ $v } { $v ->
+    [one] poção
+   *[other] poções
+}
+tree_damage = Força Bruta
+tree_damage_desc = Tudo o que os jogadores atiram causa mais dano.
+tree_damage_effect = +{ $v }% de dano
+tree_crit = Pontos Fracos
+tree_crit_desc = Tudo o que os jogadores atiram tem mais chance de acerto crítico.
+tree_crit_effect = +{ $v }% de chance de crítico
+tree_bounty = Caçador de Recompensas
+tree_bounty_desc = Inimigos mais difíceis e chefes dão mais moedas.
+tree_bounty_effect = +{ $v } { $v ->
+    [one] moeda
+   *[other] moedas
+} por cada um
+tree_start_gold = Herança
+tree_start_gold_desc = Todos começam com um pouco de ouro.
+tree_start_gold_effect = { $v } de ouro
+tree_gold_bonus = Toque de Ouro
+tree_gold_bonus_desc = As pepitas de ouro valem mais.
+tree_gold_bonus_effect = +{ $v }% de ouro
+tree_perk_reroll = Deuses Amigáveis
+tree_perk_reroll_desc = Trocar os perks começa com um preço menor. Ele ainda dobra a cada vez.
+tree_perk_reroll_effect = { $v ->
+    [1] metade do preço
+   *[other] um quarto do preço
+}
+tree_extra_perk = Deuses Generosos
+tree_extra_perk_desc = Mais perks para escolher em cada Montanha Sagrada.
+tree_extra_perk_effect = +{ $v } { $v ->
+    [one] perk
+   *[other] perks
+} para escolher
+tree_start_perk = Abençoado
+tree_start_perk_desc = Todos começam com perks aleatórios.
+tree_start_perk_effect = { $v } { $v ->
+    [one] perk
+   *[other] perks
+}
+tree_coin_gain = Ganância
+tree_coin_gain_desc = Tudo dá mais moedas para esta árvore.
+tree_coin_gain_effect = +{ $v }% de moedas
+tree_level_coins = Desbravador
+tree_level_coins_desc = Chegar a um novo nível dá mais moedas.
+tree_level_coins_effect = +{ $v } moedas por nível

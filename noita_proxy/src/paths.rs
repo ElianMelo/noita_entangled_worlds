@@ -10,6 +10,9 @@ pub const DEFAULT_PROXY_LOG_OLD_NAME: &str = "ew_log_old.txt";
 pub const DEFAULT_PROXY_SETTINGS_NAME: &str = "proxy.ron";
 pub const DEFAULT_PROXY_SAVE_STATE_NAME: &str = "save_state"; // this is a dir
 
+/// The upgrade tree, next to the settings.
+pub const DEFAULT_ROGUELITE_SAVE_NAME: &str = "roguelite.ron";
+
 pub const NOITA_QUANTEW_INSTALL: &str = "mods/quant.ew";
 pub const QUANTEW_PLAYER_SPRITESHEET: &str = "files/system/player/unmodified.png";
 

@@ -84,6 +84,7 @@ fn cli_setup(
     AudioSettings,
     steamworks::LobbyType,
     GameSettings,
+    PathBuf,
 ) {
     let save_paths = SavePaths::new_with_maybe_override(
         args.settings_path.clone(),
@@ -97,6 +98,9 @@ fn cli_setup(
         mut paths,
     } = settings;
     paths.proxy_settings = Some(save_paths.settings_path.clone());
+    let roguelite_path = save_paths
+        .settings_path
+        .with_file_name(paths::DEFAULT_ROGUELITE_SAVE_NAME);
     paths.proxy_save_state = Some(save_paths.save_state_path.clone());
     paths.steam_install = paths::get_steam_install();
     let mut state = steam_helper::SteamState::new(saved_state.spacewars).ok();
@@ -160,6 +164,7 @@ fn cli_setup(
             steamworks::LobbyType::Private
         },
         saved_state.game_settings,
+        roguelite_path,
     )
 }
 
@@ -178,7 +183,7 @@ fn setup_game_paths(
 }
 
 pub fn connect_cli(lobby: String, args: Args) {
-    let (state, netmaninit, kind, audio, _, _) = cli_setup(args);
+    let (state, netmaninit, kind, audio, _, _, _) = cli_setup(args);
     let variant = if lobby.contains(':') {
         let p = Peer::connect(parse_connect_addr(&lobby).unwrap(), None).unwrap();
         while p.my_id().is_none() {
@@ -204,7 +209,8 @@ pub fn connect_cli(lobby: String, args: Args) {
 ///
 /// The `bind_addr` is either `Some` address/port pair to bind to, or `None` to use Steam networking.
 pub fn host_cli(bind_addr: Option<SocketAddr>, args: Args) {
-    let (state, netmaninit, kind, audio, lobbytype, game_settings) = cli_setup(args);
+    let (state, netmaninit, kind, audio, lobbytype, game_settings, roguelite_path) =
+        cli_setup(args);
     let variant = if let Some(bind_addr) = bind_addr {
         let peer = Peer::host(bind_addr, None).unwrap();
         PeerVariant::Tangled(peer)
@@ -226,6 +232,7 @@ pub fn host_cli(bind_addr: Option<SocketAddr>, args: Args) {
     let player_path = netmaninit.paths.noita_quantew_player_spritesheet.clone();
     let netman = NetManager::new(variant, netmaninit, audio);
     *netman.settings.lock().unwrap() = game_settings;
+    netman.host_roguelite(roguelite_path);
     netman.start_inner(player_path, Some(kind)).unwrap();
 }
 

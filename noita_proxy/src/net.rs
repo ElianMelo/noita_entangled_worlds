@@ -38,6 +38,7 @@ use crate::{
     AudioSettings, DefaultSettings, GameSettings,
     bookkeeping::save_state::{SaveState, SaveStateEntry},
     game_settings::{GameMode, LocalHealthMode},
+    roguelite::{Earned, Roguelite},
 };
 use shared::des::ProxyToDes;
 use tangled::Reliability;
@@ -46,6 +47,7 @@ mod audio;
 mod des;
 pub mod messages;
 mod proxy_opt;
+mod roguelite_sync;
 pub mod steam_networking;
 pub mod world;
 
@@ -248,6 +250,9 @@ pub struct NetManager {
     pub players_sprite: Mutex<FxHashMap<OmniPeerId, (Option<WorldPos>, bool, bool, RgbaImage)>>,
     pub reset_map: AtomicBool,
     colors: Mutex<FxHashMap<u16, u32>>,
+    pub(crate) roguelite: Mutex<Roguelite>,
+    /// Somebody has started the game, so upgrades of this run can't change anymore. Only the host knows it.
+    pub(crate) roguelite_run_started: AtomicBool,
 }
 
 impl NetManager {
@@ -290,6 +295,8 @@ impl NetManager {
             no_chunkmap_to_players: AtomicBool::new(true),
             no_chunkmap: AtomicBool::new(true),
             colors: Default::default(),
+            roguelite: Default::default(),
+            roguelite_run_started: AtomicBool::new(false),
         }
         .into()
     }
@@ -661,6 +668,7 @@ impl NetManager {
                     self.broadcast(&data, Reliability::Reliable)
                 }
             }
+            self.update_roguelite();
             // Don't do excessive busy-waiting;
             let min_update_time = Duration::from_millis(8);
             let elapsed = last_iter.elapsed();
@@ -669,6 +677,7 @@ impl NetManager {
             }
             last_iter = Instant::now();
         }
+        self.roguelite.lock().unwrap().save();
         Ok(())
     }
     fn handle_network_event(
@@ -693,6 +702,7 @@ impl NetManager {
                         },
                         Reliability::Reliable,
                     );
+                    self.send_roguelite_to(id);
                 }
                 if id != self.peer.my_id() {
                     // Create temporary appearance files for new player.
@@ -967,6 +977,20 @@ impl NetManager {
                     format!("{x} {y}{}", if id == self.peer.my_id() { "1" } else { "0" }),
                 ));
             }
+            NetMsg::RogueliteEarned(earned) => {
+                self.handle_roguelite_earned(&mut state.flags, earned)
+            }
+            NetMsg::RogueliteRunStarted => {
+                if self.is_host() {
+                    self.lock_roguelite_run()
+                }
+            }
+            NetMsg::RogueliteState {
+                enabled,
+                progress,
+                run_levels,
+                gained,
+            } => self.handle_roguelite_state(state, src, enabled, progress, run_levels, gained),
         }
     }
     fn handle_remote_msg(
@@ -1001,6 +1025,7 @@ impl NetManager {
 
     fn on_ms_connection(self: &Arc<NetManager>, state: &mut NetInnerState) {
         self.init_settings.save_state.mark_game_started();
+        self.roguelite_noita_connected();
         info!("New stream connected");
 
         let settings = self.settings.lock().unwrap();
@@ -1227,6 +1252,8 @@ impl NetManager {
             rgb[0] as u32 + ((rgb[1] as u32) << 8) + ((rgb[2] as u32) << 16),
         );
 
+        self.send_roguelite_options(state, &settings);
+
         let progress = settings.progress.join(",");
         state.try_ws_write_option("progress", progress.as_str());
 
@@ -1349,7 +1376,7 @@ impl NetManager {
         );
     }
 
-    fn is_host(&self) -> bool {
+    pub(crate) fn is_host(&self) -> bool {
         self.peer.is_host()
     }
 
@@ -1546,6 +1573,17 @@ impl NetManager {
                     .cut_through_world_explosion(std::mem::take(&mut state.explosion_data));
             }
             Some("flush") => self.peer.flush(),
+            Some("roguelite") => {
+                let Some(earned) = Earned::parse(msg) else {
+                    error!("Bad roguelite message");
+                    return;
+                };
+                self.send(
+                    self.peer.host_id(),
+                    &NetMsg::RogueliteEarned(earned),
+                    Reliability::Reliable,
+                );
+            }
             key => {
                 error!("Unknown msg from mod: {:?}", key)
             }
@@ -1591,6 +1629,7 @@ impl NetManager {
             } else {
                 settings.world_num += 1
             }
+            self.roguelite_new_run(&mut settings);
             *self.settings.lock().unwrap() = settings.clone();
             state.world.reset();
             state.des.reset();

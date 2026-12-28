@@ -207,3 +207,130 @@ game_mode_LocalPermadeath = Local health (Permadeath)
 game_mode_LocalAlternate = Local health (Alternate)
 game_mode_LocalReviveOnSpot = Local health (Revive where you died)
 game_mode_PvP = PvP
+
+
+## Upgrade tree
+
+roguelite = Use the upgrade tree
+roguelite_desc = Everyone earns coins for the team: for killing enemies, picking up wands, taking perks, buying things in shops and reaching new levels. The host spends them on upgrades that make every next run easier. Coins and upgrades are saved on the host's computer, and aren't lost when a run ends.
+tree_title = Upgrade Tree
+tree_upgrades = Upgrades
+tree_total_earned = Coins earned so far
+tree_use = Use the tree in this lobby
+tree_reset_view = Reset view
+tree_off = The tree is off: this run doesn't use upgrades and doesn't give coins. You can still turn it on.
+tree_off_until_next_run = The tree is off in this run. If you turn it on now, it starts working in the next one.
+tree_off_client = The host hasn't turned the tree on for this run.
+tree_client = This is the host's tree. Everyone earns coins for it, and the host picks the upgrades.
+tree_next_run = The run has already started. What you buy now starts working in the next one.
+tree_before_run = Click an upgrade to buy it. Drag to move around, scroll to zoom.
+tree_now = Now
+tree_next = Next level
+tree_pending = Starts working in the next run
+tree_max = MAX
+tree_max_desc = Highest level reached
+tree_unlocked = Everybody has it from the start
+tree_buy = Click to buy for { $v } coins
+tree_cost = Costs { $v } coins
+tree_locked = Needs { $v } first
+tree_missing = { $v ->
+    [one] You need { $v } more coin
+   *[other] You need { $v } more coins
+}
+
+tree_wand_offer = Wand Offering
+tree_wand_offer_desc = Every player can pick one of several random wands at the start of a run.
+tree_wand_offer_effect = pick 1 of 3 wands
+tree_offer_choices = More Choices
+tree_offer_choices_desc = More wands to pick from at the start.
+tree_offer_choices_effect = +{ $v } { $v ->
+    [one] wand
+   *[other] wands
+}
+tree_offer_tier = Finer Wands
+tree_offer_tier_desc = The offered wands are like those found deeper in the world.
+tree_offer_tier_effect = wands from { $v } { $v ->
+    [one] level
+   *[other] levels
+} deeper
+tree_start_spells = Spell Pouch
+tree_start_spells_desc = Everyone starts with random spells in their inventory.
+tree_start_spells_effect = { $v } { $v ->
+    [one] spell
+   *[other] spells
+}
+tree_mana_max = Deep Mana
+tree_mana_max_desc = Wands get more mana when somebody picks them up for the first time.
+tree_mana_max_effect = +{ $v }% max mana
+tree_mana_charge = Mana Flow
+tree_mana_charge_desc = Wands recharge mana faster, starting from the first time somebody picks them up.
+tree_mana_charge_effect = +{ $v }% mana charge speed
+tree_cast_speed = Quick Hands
+tree_cast_speed_desc = Less waiting between shots, with all wands.
+tree_cast_speed_effect = -{ $v }% cast delay and recharge time
+tree_wand_slots = Longer Wands
+tree_wand_slots_desc = Wands get more slots for spells when somebody picks them up for the first time.
+tree_wand_slots_effect = +{ $v } { $v ->
+    [one] slot
+   *[other] slots
+}
+tree_max_health = Vitality
+tree_max_health_desc = Everyone starts with more health.
+tree_max_health_effect = +{ $v } max health
+tree_resist = Thick Robe
+tree_resist_desc = Everyone takes less damage.
+tree_resist_effect = -{ $v }% damage taken
+tree_levitation = Light Feet
+tree_levitation_desc = Levitation lasts longer.
+tree_levitation_effect = +{ $v }% levitation
+tree_move_speed = Swift Boots
+tree_move_speed_desc = Everyone runs faster.
+tree_move_speed_effect = +{ $v }% movement speed
+tree_start_potion = Alchemist's Gift
+tree_start_potion_desc = Everyone starts with random potions, on top of the usual one.
+tree_start_potion_effect = +{ $v } { $v ->
+    [one] potion
+   *[other] potions
+}
+tree_damage = Raw Power
+tree_damage_desc = Everything shot by players deals more damage.
+tree_damage_effect = +{ $v }% damage
+tree_crit = Weak Spots
+tree_crit_desc = Everything shot by players has a higher chance of a critical hit.
+tree_crit_effect = +{ $v }% critical hit chance
+tree_bounty = Bounty Hunter
+tree_bounty_desc = Harder enemies and bosses give more coins.
+tree_bounty_effect = +{ $v } { $v ->
+    [one] coin
+   *[other] coins
+} for each
+tree_start_gold = Inheritance
+tree_start_gold_desc = Everyone starts with some gold.
+tree_start_gold_effect = { $v } gold
+tree_gold_bonus = Golden Touch
+tree_gold_bonus_desc = Gold nuggets are worth more.
+tree_gold_bonus_effect = +{ $v }% gold
+tree_perk_reroll = Friendly Gods
+tree_perk_reroll_desc = Rerolling perks starts at a lower price. It still doubles every time.
+tree_perk_reroll_effect = { $v ->
+    [1] half of the price
+   *[other] a quarter of the price
+}
+tree_extra_perk = Generous Gods
+tree_extra_perk_desc = More perks to choose from in every Holy Mountain.
+tree_extra_perk_effect = +{ $v } { $v ->
+    [one] perk
+   *[other] perks
+} to choose from
+tree_start_perk = Blessed
+tree_start_perk_desc = Everyone starts with random perks.
+tree_start_perk_effect = { $v } { $v ->
+    [one] perk
+   *[other] perks
+}
+tree_coin_gain = Greed
+tree_coin_gain_desc = Everything gives more coins for this tree.
+tree_coin_gain_effect = +{ $v }% coins
+tree_level_coins = Pathfinder
+tree_level_coins_desc = Reaching a new level gives more coins.
+tree_level_coins_effect = +{ $v } coins for each level

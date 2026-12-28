@@ -49,6 +49,7 @@ use crate::{
     parse_connect_addr,
     paths::{self, Paths},
     player_cosmetics::{PlayerPngDesc, display_player_skin},
+    roguelite::tree_ui::{TreeAction, TreeState, TreeView},
     steam_helper,
     util::steam_helper::LobbyExtraData,
 };
@@ -77,6 +78,7 @@ enum AppState {
 enum ConnectedMenu {
     Normal,
     Settings,
+    UpgradeTree,
     Mods,
     BanList,
     ConnectionInfo,
@@ -154,6 +156,7 @@ pub struct App {
     proxylog: String,
     clipboard: Option<Clipboard>,
     paths: Paths,
+    upgrade_tree: TreeView,
 }
 
 impl Drop for App {
@@ -264,6 +267,7 @@ impl App {
             proxylog: String::new(),
             clipboard: Clipboard::new().ok(),
             paths,
+            upgrade_tree: TreeView::default(),
         };
 
         if let Some(connect_to) = me.args.auto_connect_to {
@@ -350,6 +354,8 @@ impl App {
     }
 
     fn change_state_to_netman(&mut self, netman: Arc<NetManager>, player_path: PathBuf) {
+        // This lobby can have the tree of another host.
+        self.upgrade_tree = TreeView::default();
         self.copied_lobby = false;
         let handle = netman.clone().start(player_path);
         self.state = AppState::ConnectedLobby {
@@ -395,7 +401,13 @@ impl App {
         }
         settings.progress =
             mod_manager::get_progress(self.paths.noita_save.as_deref()).unwrap_or_default();
-        *netman.pending_settings.lock().unwrap() = settings.clone();
+        drop(settings);
+        netman.host_roguelite(
+            self.paths
+                .proxy_settings()
+                .with_file_name(paths::DEFAULT_ROGUELITE_SAVE_NAME),
+        );
+        *netman.pending_settings.lock().unwrap() = netman.settings.lock().unwrap().clone();
     }
 
     fn start_connect(&mut self, addr: SocketAddr) {
@@ -986,6 +998,17 @@ impl App {
                     ConnectedMenu::Settings,
                     "Game Settings",
                 );
+                // Others see it when the host uses it.
+                if netman.is_host()
+                    || netman.is_roguelite_enabled()
+                    || self.connected_menu == ConnectedMenu::UpgradeTree
+                {
+                    ui.selectable_value(
+                        &mut self.connected_menu,
+                        ConnectedMenu::UpgradeTree,
+                        tr("tree_title"),
+                    );
+                }
                 ui.selectable_value(
                     &mut self.connected_menu,
                     ConnectedMenu::VoIP,
@@ -1023,8 +1046,10 @@ impl App {
                     let new_settings = self.app_saved_state.game_settings.clone();
                     *netman.pending_settings.lock().unwrap() = new_settings.clone();
                     update_lobby_data = true;
+                    netman.set_roguelite_enabled(new_settings.roguelite);
                     let mut old_settings = netman.settings.lock().unwrap().clone();
                     old_settings.progress.clear();
+                    old_settings.roguelite_levels.clear();
                     old_settings.seed = new_settings.seed;
                     old_settings.world_num = new_settings.world_num;
                     netman
@@ -1178,6 +1203,26 @@ impl App {
                             netman.settings.lock().unwrap().show_editor(ui, false);
                         }
                     });
+                }
+                ConnectedMenu::UpgradeTree => {
+                    let (enabled, progress, run_levels) = netman.roguelite_view();
+                    let state = TreeState {
+                        enabled,
+                        progress,
+                        run_levels,
+                        run_started: netman.roguelite_run_started.load(Ordering::Relaxed),
+                        is_host: netman.peer.is_host(),
+                    };
+                    match self.upgrade_tree.ui(ui, &state) {
+                        Some(TreeAction::Buy(id)) => {
+                            netman.buy_upgrade(id);
+                        }
+                        Some(TreeAction::SetEnabled(enabled)) => {
+                            self.app_saved_state.game_settings.roguelite = Some(enabled);
+                            netman.set_roguelite_enabled(Some(enabled));
+                        }
+                        None => {}
+                    }
                 }
                 ConnectedMenu::ConnectionInfo => match &netman.peer {
                     PeerVariant::Tangled(_) => {

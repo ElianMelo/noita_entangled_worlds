@@ -102,6 +102,10 @@ function net_handling.proxy.proxy_opt_bool(_, key, value)
     ctx.proxy_opt[key] = value == "true"
 end
 
+function net_handling.proxy.roguelite_coins(_, total, gained)
+    ctx.hook.on_roguelite_coins(tonumber(total), tonumber(gained))
+end
+
 function net_handling.proxy.dc(_, peer_id)
     local player = ctx.players[peer_id]
     if

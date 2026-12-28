@@ -1,10 +1,21 @@
-## Noita Entangled Worlds v1.6.805 (custom build)
+## Noita Entangled Worlds v1.6.806 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**Upgrade tree, kept between runs (optional, off by default):**
+
+- The host turns it on in the game settings or in the new **Upgrade Tree** tab of the lobby.
+- The team earns coins while playing: 1 to 5 for each enemy depending on how tough it is, 20 for bosses, 1 for each new wand, perk and shop purchase, and 5 for each new level.
+- The host spends them on 22 upgrades: health, mana, cast speed, damage, gold, perks and more. Upgrades bought during a run start working in the next one.
+- From the very first run, every player picks 1 of 3 random wands at the start.
+- Everyone in the lobby sees the host's tree and coins while it's on. Only the host can buy.
+- Progress is saved on the host's computer, separately from the run, so it stays when the run ends.
+
+## Added in v1.6.805
 
 **Gun drops, in all modes:**
 
