@@ -83,9 +83,6 @@ jobs:
           - os: macos-latest
             architecture: arm64
             zip_name: noita_proxy-macos-arm64.zip
-          - os: macos-15-intel
-            architecture: intel
-            zip_name: noita_proxy-macos-intel.zip
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
