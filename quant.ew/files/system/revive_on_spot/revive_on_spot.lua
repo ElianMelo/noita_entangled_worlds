@@ -1,16 +1,16 @@
 -- "Revive where you died" mode: a dead player leaves a marker at the place of death,
 -- and is revived there once a living teammate has stood next to it for long enough.
+-- Dead players can also be revived at a checkpoint, which is any holy mountain that a living teammate is in.
 --
 -- The dead player's own game decides when the revive happens, everyone else only gets told the progress.
+
+local tether = dofile_once("mods/quant.ew/files/system/player_tether/player_tether.lua")
 
 local rpc = net.new_rpc_namespace()
 
 local module = {}
 
 module.marker_path = "mods/quant.ew/files/system/revive_on_spot/revive_marker.xml"
-
--- Part of max hp that revived players come back with.
-module.revived_hp_fraction = 0.5
 
 -- How close a teammate has to be to the marker, in pixels.
 local REVIVE_RADIUS = 28
@@ -21,11 +21,14 @@ local MARKER_HEIGHT = 6
 -- Progress is lost slower than it's gained, so being knocked away for a moment doesn't start it over.
 local DECAY_PER_FRAME = 0.5
 local PROGRESS_SEND_INTERVAL = 6
+-- How long a teammate has to be in a holy mountain before players are revived there, in frames.
+local CHECKPOINT_DELAY = 60
 
 local gui = GuiCreate()
 
 local progress_frames = 0
 local last_sent_progress = 0
+local checkpoint_frames = 0
 
 local function frames_to_revive()
     return math.max(1, (ctx.proxy_opt.revive_time or 3) * 60)
@@ -37,6 +40,11 @@ function module.find_marker_pos(x, y)
         return x, hit_y - MARKER_HEIGHT
     end
     return x, y
+end
+
+-- Players come back with the starting health picked in the lobby, but never with more than their max hp.
+function module.get_revived_hp(max_hp)
+    return math.min(max_hp, (ctx.proxy_opt.starting_health or 100) / 25)
 end
 
 local function can_revive(peer_id, player_data)
@@ -89,10 +97,66 @@ function module.update_dead_player()
     return progress_frames >= frames_to_revive()
 end
 
+-- Every holy mountain revives a player only once, so that waiting in one doesn't make the others immortal.
+local function checkpoint_used_key(holy_mountain)
+    return "ew_checkpoint_used_" .. SessionNumbersGetValue("NEW_GAME_PLUS_COUNT") .. "_" .. holy_mountain
+end
+
+local function find_teammate_at_checkpoint()
+    for peer_id, player_data in pairs(ctx.players) do
+        if can_revive(peer_id, player_data) then
+            local x, y = EntityGetTransform(player_data.entity)
+            local holy_mountain = x ~= nil and tether.get_holy_mountain(x, y)
+            if holy_mountain and GlobalsGetValue(checkpoint_used_key(holy_mountain), "") == "" then
+                return x, y, holy_mountain
+            end
+        end
+    end
+end
+
+-- Has to be called every frame while the local player is dead.
+-- Returns the position to revive them at once a teammate has reached a checkpoint.
+function module.update_checkpoint()
+    if not ctx.proxy_opt.revive_at_checkpoint then
+        return
+    end
+    local x, y, holy_mountain = find_teammate_at_checkpoint()
+    if x == nil then
+        checkpoint_frames = 0
+        return
+    end
+    checkpoint_frames = checkpoint_frames + 1
+    if checkpoint_frames < CHECKPOINT_DELAY then
+        return
+    end
+    GlobalsSetValue(checkpoint_used_key(holy_mountain), "1")
+    return x, y
+end
+
+-- The world around a far away checkpoint might not be there right after the revive, which lets the player fall through.
+function module.prevent_falling(x, y)
+    async(function()
+        wait(40)
+        local entity = ctx.my_player.entity
+        if not EntityGetIsAlive(entity) or EntityHasTag(entity, "ew_notplayer") then
+            return
+        end
+        local _, current_y = EntityGetTransform(entity)
+        if current_y > y + 40 then
+            EntitySetTransform(entity, x, y)
+            local character_data = EntityGetFirstComponentIncludingDisabled(entity, "CharacterDataComponent")
+            if character_data ~= nil then
+                ComponentSetValue2(character_data, "mVelocity", 0, 0)
+            end
+        end
+    end)
+end
+
 -- Called both on death and on revive, so that progress never carries over to the next death.
 function module.reset_progress()
     progress_frames = 0
     last_sent_progress = 0
+    checkpoint_frames = 0
     ctx.my_player.revive_progress = 0
     rpc.reset_progress()
 end
@@ -139,6 +203,9 @@ end
 local function draw_hint()
     local seconds = ctx.proxy_opt.revive_time or 3
     local text = "You died. A teammate can revive you by standing next to your heart for " .. seconds .. "s"
+    if ctx.proxy_opt.revive_at_checkpoint then
+        text = text .. ", or by reaching the next Holy Mountain"
+    end
     local w, h = GuiGetScreenDimensions(gui)
     local text_w, text_h = GuiGetTextDimensions(gui, text)
     GuiText(gui, w - 2 - text_w, h - 1 - text_h, text)

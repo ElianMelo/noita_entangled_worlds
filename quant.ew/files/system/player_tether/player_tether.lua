@@ -103,9 +103,33 @@ local function in_normal_hm(list, x, y)
     return false
 end
 
+-- Top edges of all holy mountains but the last one, which isn't below the main path.
+local function normal_hm_list()
+    if np.GetGameModeNr() == 2 then
+        return { 1198, 3758, 6318, 10414 }
+    elseif tonumber(SessionNumbersGetValue("NEW_GAME_PLUS_COUNT")) > 0 then
+        return { 1198, 2734, 6318, 10414 }
+    else
+        return { 1198, 2734, 4782, 6318, 8366, 10414 }
+    end
+end
+
+-- Returns an id that is unique for every holy mountain, or nil if there isn't one at this position.
+function tether.get_holy_mountain(x, y)
+    local pw, main_x = check_parallel_pos(x)
+    for _, top in ipairs(normal_hm_list()) do
+        if in_normal_hm({ top }, main_x, y) then
+            return pw .. "_" .. top
+        end
+    end
+    if tether.is_in_box(1536, 2726, 12798, 13312, main_x, y) then
+        return pw .. "_last"
+    end
+end
+
 local function not_in_hm(x, y)
     if np.GetGameModeNr() == 2 then
-        local list = { 1198, 3758, 6318, 10414 }
+        local list = normal_hm_list()
         local in_hm = in_normal_hm(list, x, y)
         return not in_hm,
             not (in_hm or tether.is_in_box(1536, 2726, 12798, 13312, x, y)) or tether.is_in_box(
@@ -117,7 +141,7 @@ local function not_in_hm(x, y)
                 y
             ) --final room
     elseif tonumber(SessionNumbersGetValue("NEW_GAME_PLUS_COUNT")) > 0 then
-        local list = { 1198, 2734, 6318, 10414 }
+        local list = normal_hm_list()
         local in_hm = in_normal_hm(list, x, y)
         return not in_hm,
             not (in_hm or tether.is_in_box(1536, 2726, 12798, 13312, x, y)) or tether.is_in_box(
@@ -129,7 +153,7 @@ local function not_in_hm(x, y)
                 y
             ) --final room
     else
-        local list = { 1198, 2734, 4782, 6318, 8366, 10414 }
+        local list = normal_hm_list()
         local in_hm = in_normal_hm(list, x, y)
         return not in_hm,
             not (

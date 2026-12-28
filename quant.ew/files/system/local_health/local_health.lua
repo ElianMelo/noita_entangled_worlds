@@ -331,9 +331,11 @@ local function fake_polymorph_into_entity(entity_path, x, y)
     return notplayer
 end
 
-function fake_unpolymorph()
+function fake_unpolymorph(x, y)
     local notplayer = ctx.my_player.entity
-    local x, y = EntityGetTransform(notplayer)
+    if x == nil then
+        x, y = EntityGetTransform(notplayer)
+    end
     local base64_string = tostring(GlobalsGetValue("ew_local_player_dead", ""))
 
     assert(not (base64_string == nil or base64_string == ""), "SERIALIZED PLAYER ENTITY STRING IS MISSING !!!")
@@ -348,14 +350,26 @@ function fake_unpolymorph()
 end
 
 -- Undoes what `no_notplayer` did.
-local function revive_from_no_notplayer()
+local function revive_from_no_notplayer(x, y)
     GameRemoveFlagRun("ew_flag_notplayer_active")
     GameRemoveFlagRun("ew_flag_heart_picked_up")
-    local ent_rev = fake_unpolymorph()
+    local ent_rev = fake_unpolymorph(x, y)
     remove_stuff(ent_rev)
     polymorph.switch_entity(ent_rev)
     spectate.disable_throwing(false, ctx.my_player.entity)
-    reduce_hp()
+    -- Max hp is never lost in the revive on spot mode.
+    if not ctx.proxy_opt.revive_on_spot then
+        reduce_hp()
+    end
+end
+
+local function revive_in_revive_on_spot_mode(x, y)
+    revive_from_no_notplayer(x, y)
+    local _, max_hp = util.get_ent_health(ctx.my_player.entity)
+    util.set_ent_health(ctx.my_player.entity, { revive_on_spot.get_revived_hp(max_hp), max_hp })
+    -- Short protection, as whatever killed the player could still be there.
+    do_switch_effect(true)
+    revive_on_spot.reset_progress()
 end
 
 local function no_notplayer()
@@ -642,17 +656,18 @@ function module.on_world_update()
         ctx.proxy_opt.revive_on_spot
         and notplayer_active
         and EntityHasTag(ctx.my_player.entity, "ew_notplayer")
-        and revive_on_spot.update_dead_player()
     then
-        local x, y = EntityGetTransform(ctx.my_player.entity)
-        rpc.revive_message()
-        revive_on_spot.clear_revive_spot(x, y)
-        revive_from_no_notplayer()
-        local _, max_hp = util.get_ent_health(ctx.my_player.entity)
-        util.set_ent_health(ctx.my_player.entity, { max_hp * revive_on_spot.revived_hp_fraction, max_hp })
-        -- Short protection, as whatever killed the player is likely still there.
-        do_switch_effect(true)
-        revive_on_spot.reset_progress()
+        local checkpoint_x, checkpoint_y = revive_on_spot.update_checkpoint()
+        if checkpoint_x ~= nil then
+            rpc.revive_message("at the Holy Mountain")
+            revive_in_revive_on_spot_mode(checkpoint_x, checkpoint_y)
+            revive_on_spot.prevent_falling(checkpoint_x, checkpoint_y)
+        elseif revive_on_spot.update_dead_player() then
+            local x, y = EntityGetTransform(ctx.my_player.entity)
+            rpc.revive_message()
+            revive_on_spot.clear_revive_spot(x, y)
+            revive_in_revive_on_spot_mode(x, y)
+        end
     end
 
     local hp_new, max_hp_new, has_hp = util.get_ent_health(ctx.my_player.entity)
@@ -789,9 +804,12 @@ function rpc.loss_hp()
 end
 
 rpc.opts_everywhere()
-function rpc.revive_message()
+function rpc.revive_message(where)
     local dead_nickname = ctx.rpc_player_data.name
     local full_msg = dead_nickname .. " revived"
+    if where ~= nil then
+        full_msg = full_msg .. " " .. where
+    end
     GamePrint(full_msg)
 end
 

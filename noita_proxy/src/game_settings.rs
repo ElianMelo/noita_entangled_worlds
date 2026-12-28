@@ -47,6 +47,7 @@ pub struct GameSettings {
     pub local_health_alternate_dont_run: Option<bool>,
     pub revive_on_drop: Option<bool>,
     pub revive_time: Option<u32>,
+    pub revive_at_checkpoint: Option<bool>,
     pub starting_health: Option<u32>,
 }
 
@@ -84,6 +85,7 @@ pub struct DefaultSettings {
     pub local_health_alternate_dont_run: bool,
     pub revive_on_drop: bool,
     pub revive_time: u32,
+    pub revive_at_checkpoint: bool,
     pub starting_health: u32,
 }
 
@@ -123,6 +125,7 @@ impl Default for DefaultSettings {
             local_health_alternate_dont_run: false,
             revive_on_drop: false,
             revive_time: 3,
+            revive_at_checkpoint: true,
             starting_health: 100,
         }
     }
@@ -336,20 +339,16 @@ impl GameSettings {
                                         game_settings.revive_time = Some(temp)
                                     }
                                 }
-                                ui.label(tr("Health-percent-lost-on-reviving"));
                                 {
                                     let mut temp = game_settings
-                                        .health_lost_on_revive
-                                        .unwrap_or(def.health_lost_on_revive);
-                                    if ui.add(Slider::new(&mut temp, 0..=100)).changed() {
-                                        game_settings.health_lost_on_revive = Some(temp)
-                                    }
-                                }
-                                {
-                                    let mut temp =
-                                        game_settings.global_hp_loss.unwrap_or(def.global_hp_loss);
-                                    if ui.checkbox(&mut temp, tr("global_hp_loss")).changed() {
-                                        game_settings.global_hp_loss = Some(temp)
+                                        .revive_at_checkpoint
+                                        .unwrap_or(def.revive_at_checkpoint);
+                                    if ui
+                                        .checkbox(&mut temp, tr("revive_at_checkpoint"))
+                                        .on_hover_text(tr("revive_at_checkpoint_desc"))
+                                        .changed()
+                                    {
+                                        game_settings.revive_at_checkpoint = Some(temp)
                                     }
                                 }
                             }
@@ -705,6 +704,12 @@ mod test {
         );
         let texts = show(&ctx, &mut settings, Vec::new());
         assert!(texts.iter().any(|(t, _)| *t == tr("revive_time")));
+        let max_hp_loss = tr("Health-percent-lost-on-reviving");
+        assert!(!texts.iter().any(|(t, _)| *t == max_hp_loss));
+
+        assert_eq!(settings.revive_at_checkpoint, None);
+        click(&ctx, &mut settings, &tr("revive_at_checkpoint"));
+        assert_eq!(settings.revive_at_checkpoint, Some(false));
 
         assert_eq!(settings.starting_health, None);
         click(&ctx, &mut settings, "200");

@@ -1107,14 +1107,10 @@ impl NetManager {
                         settings.revive_time.unwrap_or(def.revive_time),
                     );
                     state.try_ws_write_option(
-                        "global_hp_loss",
-                        settings.global_hp_loss.unwrap_or(def.global_hp_loss),
-                    );
-                    state.try_ws_write_option(
-                        "health_lost_on_revive",
+                        "revive_at_checkpoint",
                         settings
-                            .health_lost_on_revive
-                            .unwrap_or(def.health_lost_on_revive),
+                            .revive_at_checkpoint
+                            .unwrap_or(def.revive_at_checkpoint),
                     );
                 }
                 LocalHealthMode::PvP => {
