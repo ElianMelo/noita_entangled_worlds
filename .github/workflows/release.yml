@@ -49,8 +49,11 @@ jobs:
 
   build-proxy-linux:
     name: Build proxy for linux
-    # Releases of this fork are Windows only. To bring this build back, remove the line below and add the job to "needs" of the release job.
-    if: false
+    # Low priority: starts once the Windows release is published, and adds its archive to it.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: release
+    permissions:
+      contents: write
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -76,17 +79,32 @@ jobs:
           name: noita_proxy-linux.zip
           path: target/noita_proxy-linux.zip
 
+      - name: Add to the release
+        uses: ncipollo/release-action@v1
+        with:
+          allowUpdates: true
+          omitBodyDuringUpdate: true
+          omitNameDuringUpdate: true
+          artifacts: target/noita_proxy-linux.zip
+
   build-proxy-macos:
     name: Build proxy for macos (${{ matrix.architecture }})
-    # Releases of this fork are Windows only. To bring this build back, remove the line below and add the job to "needs" of the release job.
-    if: false
+    # Low priority: starts once the Windows release is published, and adds its archive to it.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: release
+    permissions:
+      contents: write
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: macos-latest
             architecture: arm64
             zip_name: noita_proxy-macos-arm64.zip
+          - os: macos-15-intel
+            architecture: intel
+            zip_name: noita_proxy-macos-intel.zip
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -108,6 +126,14 @@ jobs:
         with:
           name: ${{ matrix.zip_name }}
           path: target/${{ matrix.zip_name }}
+
+      - name: Add to the release
+        uses: ncipollo/release-action@v1
+        with:
+          allowUpdates: true
+          omitBodyDuringUpdate: true
+          omitNameDuringUpdate: true
+          artifacts: target/${{ matrix.zip_name }}
 
   build-proxy-windows:
     name: Build proxy for windows
