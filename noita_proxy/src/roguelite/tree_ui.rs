@@ -275,10 +275,10 @@ impl TreeView {
                 });
             });
         });
-        if self.asks_about_reset {
-            if let Some(reset) = self.ask_about_reset(ui, state) {
-                action = Some(TreeAction::Reset(reset));
-            }
+        if self.asks_about_reset
+            && let Some(reset) = self.ask_about_reset(ui, state)
+        {
+            action = Some(TreeAction::Reset(reset));
         }
 
         let hint = |ui: &mut Ui, color: Color32, id: &str| {
