@@ -1,10 +1,24 @@
-## Noita Entangled Worlds v1.6.806 (custom build)
+## Noita Entangled Worlds v1.6.807 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**Dropping gold for teammates, in all modes:**
+
+- Press **H** to throw 10 gold where you aim, or hold it to drop more. The key can be changed in the mod settings in Noita.
+- Everyone sees the gold, and whoever touches it first gets it. You have to walk away from your own gold before you can take it back.
+- The host can turn it off. It's always off when gold is shared.
+
+**Custom potions (optional, off by default):**
+
+- The host turns on **Custom potions** in the game settings. It adds two new liquids to random potions.
+- **Jumpscare potion**: whoever touches or drinks it gets a scary face on the whole screen with a loud noise.
+- **Heal potion**: heals 10% of max health per second while it's on you, or after drinking it. Puddles disappear after 15 seconds.
+
+## Added in v1.6.806
 
 **Upgrade tree, kept between runs (optional, off by default):**
 

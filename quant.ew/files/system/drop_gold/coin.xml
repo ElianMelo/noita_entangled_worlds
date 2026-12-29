@@ -1,0 +1,27 @@
+<!-- Not an item: synced items that are used up get spawned again, so drop_gold.lua handles picking it up. -->
+<Entity name="ew_dropped_gold" tags="ew_no_enemy_sync">
+	<VelocityComponent>
+	</VelocityComponent>
+
+	<SimplePhysicsComponent>
+	</SimplePhysicsComponent>
+
+	<UIInfoComponent
+		name="$item_goldnugget" >
+	</UIInfoComponent>
+
+	<SpriteComponent
+		image_file="data/items_gfx/goldnugget_9px.png"
+		offset_x="4.5"
+		offset_y="8"
+		z_index="0.5" >
+	</SpriteComponent>
+
+	<LightComponent
+		r="255"
+		g="200"
+		b="80"
+		radius="24"
+		fade_out_time="0.5" >
+	</LightComponent>
+</Entity>

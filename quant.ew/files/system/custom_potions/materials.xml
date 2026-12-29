@@ -1,0 +1,75 @@
+<Materials>
+
+	<CellData
+		name="ew_potion_jumpscare"
+		ui_name="$mat_ew_potion_jumpscare"
+		tags="[liquid],[water],[magic_liquid],[impure]"
+		burnable="0"
+		density="4.2"
+		cell_type="liquid"
+		wang_color="80531466"
+		generates_smoke="0"
+		liquid_gravity="0.8"
+		liquid_sand="0"
+		gfx_glow="60"
+		on_fire="0"
+		requires_oxygen="0"
+		liquid_stains="1"
+		liquid_sprite_stain_shaken_drop_chance="5"
+		status_effects="EW_JUMPSCARE"
+		audio_materialaudio_type="MAGICAL"
+		show_in_creative_mode="1"
+		>
+		<StatusEffects>
+			<Ingestion>
+				<StatusEffect type="EW_JUMPSCARE" amount="0.15" />
+			</Ingestion>
+		</StatusEffects>
+	</CellData>
+
+	<!-- Puddles disappear after 15 seconds (lifetime), one potion shouldn't heal everyone for the rest of the run. -->
+	<CellData
+		name="ew_potion_heal"
+		ui_name="$mat_ew_potion_heal"
+		tags="[liquid],[water],[magic_liquid]"
+		burnable="0"
+		density="5.6"
+		cell_type="liquid"
+		wang_color="80ff7fb6"
+		generates_smoke="0"
+		liquid_gravity="0.8"
+		liquid_sand="0"
+		gfx_glow="150"
+		on_fire="0"
+		requires_oxygen="0"
+		liquid_stains="1"
+		liquid_sprite_stain_shaken_drop_chance="5"
+		status_effects="EW_HEAL"
+		audio_materialaudio_type="MAGICAL"
+		lifetime="900"
+		show_in_creative_mode="1"
+		>
+		<ParticleEffect
+			vel.y="-14.28"
+			vel_random.min_x="-0.285"
+			vel_random.max_x="0.285"
+			vel_random.min_y="-11.43"
+			vel_random.max_y="11.43"
+			lifetime.min="0"
+			lifetime.max="20"
+			gravity.y="0"
+			render_on_grid="1"
+			airflow_force="0.1146"
+			airflow_scale="-0.028"
+			probability="0.018"
+			count.min="0"
+			>
+		</ParticleEffect>
+		<StatusEffects>
+			<Ingestion>
+				<StatusEffect type="EW_HEAL" amount="0.075" />
+			</Ingestion>
+		</StatusEffects>
+	</CellData>
+
+</Materials>

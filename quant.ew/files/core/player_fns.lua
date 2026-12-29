@@ -648,6 +648,16 @@ function player_fns.is_inventory_open()
     return ComponentGetValue2(inventory_gui_comp, "mActive")
 end
 
+-- Dead, polymorphed and spectating players can't use what they have.
+function player_fns.is_my_player_in_control()
+    local player = ctx.my_player.entity
+    return EntityGetIsAlive(player)
+        and not ctx.my_player.currently_polymorphed
+        and not EntityHasTag(player, "ew_notplayer")
+        and not EntityHasTag(player, "polymorphed")
+        and (ctx.spectating_over_peer_id == nil or ctx.spectating_over_peer_id == ctx.my_id)
+end
+
 function player_fns.get_active_held_item(player_entity)
     local inventory2Comp = EntityGetFirstComponentIncludingDisabled(player_entity, "Inventory2Component")
     if inventory2Comp and inventory2Comp ~= 0 then

@@ -34,6 +34,8 @@ pub struct GameSettings {
     pub share_gold: Option<bool>,
     pub sell_items: Option<bool>,
     pub sell_price_percent: Option<u32>,
+    pub drop_gold: Option<bool>,
+    pub custom_potions: Option<bool>,
     pub gun_drops: Option<bool>,
     pub gun_drop_chance: Option<u32>,
     pub nice_terraforming: Option<bool>,
@@ -80,6 +82,8 @@ pub struct DefaultSettings {
     pub share_gold: bool,
     pub sell_items: bool,
     pub sell_price_percent: u32,
+    pub drop_gold: bool,
+    pub custom_potions: bool,
     pub gun_drops: bool,
     pub gun_drop_chance: u32,
     pub nice_terraforming: bool,
@@ -126,6 +130,8 @@ impl Default for DefaultSettings {
             share_gold: false,
             sell_items: true,
             sell_price_percent: 50,
+            drop_gold: true,
+            custom_potions: false,
             gun_drops: true,
             gun_drop_chance: 30,
             nice_terraforming: true,
@@ -570,6 +576,17 @@ impl GameSettings {
                 }
             }
             ui.add_space(10.0);
+            {
+                let mut temp = game_settings.custom_potions.unwrap_or(def.custom_potions);
+                if ui
+                    .checkbox(&mut temp, tr("custom_potions"))
+                    .on_hover_text(tr("custom_potions_desc"))
+                    .changed()
+                {
+                    game_settings.custom_potions = Some(temp)
+                }
+            }
+            ui.add_space(10.0);
             ui.label(tr("tree_title"));
             {
                 let mut temp = game_settings.roguelite.unwrap_or(def.roguelite);
@@ -606,6 +623,17 @@ impl GameSettings {
                 let mut temp = game_settings.share_gold.unwrap_or(def.share_gold);
                 if ui.checkbox(&mut temp, "Share Gold").changed() {
                     game_settings.share_gold = Some(temp)
+                }
+            }
+            // Everyone has the same gold when it's shared, there is nobody to drop it for.
+            if !game_settings.share_gold.unwrap_or(def.share_gold) {
+                let mut temp = game_settings.drop_gold.unwrap_or(def.drop_gold);
+                if ui
+                    .checkbox(&mut temp, tr("drop_gold"))
+                    .on_hover_text(tr("drop_gold_desc"))
+                    .changed()
+                {
+                    game_settings.drop_gold = Some(temp)
                 }
             }
             {
@@ -851,6 +879,27 @@ mod test {
     }
 
     #[test]
+    fn dropping_gold_can_be_turned_off() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+        click(&ctx, &mut settings, &tr("drop_gold"));
+        assert_eq!(settings.drop_gold, Some(false));
+
+        settings.share_gold = Some(true);
+        let texts = show(&ctx, &mut settings, Vec::new());
+        assert!(!texts.iter().any(|(t, _)| *t == tr("drop_gold")));
+    }
+
+    #[test]
+    fn custom_potions_are_off_until_they_are_turned_on() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+        assert!(!DefaultSettings::default().custom_potions);
+        click(&ctx, &mut settings, &tr("custom_potions"));
+        assert_eq!(settings.custom_potions, Some(true));
+    }
+
+    #[test]
     fn upgrade_tree_is_off_until_it_is_turned_on() {
         let ctx = Context::default();
         let mut settings = GameSettings::default();
@@ -894,6 +943,8 @@ mod test {
             starting_health: Some(200),
             sell_items: Some(false),
             sell_price_percent: Some(75),
+            drop_gold: Some(false),
+            custom_potions: Some(true),
             gun_drops: Some(false),
             gun_drop_chance: Some(80),
             roguelite: Some(true),

@@ -1047,6 +1047,15 @@ impl NetManager {
                 || mode == GameMode::LocalHealth(LocalHealthMode::PvP),
         );
         state.try_ws_write_option("share_gold", settings.share_gold.unwrap_or(def.share_gold));
+        state.try_ws_write_option(
+            "drop_gold",
+            settings.drop_gold.unwrap_or(def.drop_gold)
+                && !settings.share_gold.unwrap_or(def.share_gold),
+        );
+        state.try_ws_write_option(
+            "custom_potions",
+            settings.custom_potions.unwrap_or(def.custom_potions),
+        );
         state.try_ws_write_option("gun_drops", settings.gun_drops.unwrap_or(def.gun_drops));
         state.try_ws_write_option(
             "gun_drop_chance",

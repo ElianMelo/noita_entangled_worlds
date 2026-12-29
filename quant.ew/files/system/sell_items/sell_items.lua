@@ -34,6 +34,8 @@ local MATERIAL_PRICES = {
     magic_liquid_faster_levitation_and_movement = 800,
     magic_liquid_worm_attractor = 800,
     magic_liquid_protection_all = 800,
+    ew_potion_jumpscare = 500,
+    ew_potion_heal = 800,
     magic_liquid_hp_regeneration = 1500,
     purifying_powder = 1500,
 }
@@ -153,17 +155,10 @@ function module.appraise(item)
 end
 
 local function get_held_item()
-    local player = ctx.my_player.entity
-    if
-        not EntityGetIsAlive(player)
-        or ctx.my_player.currently_polymorphed
-        or EntityHasTag(player, "ew_notplayer")
-        or EntityHasTag(player, "polymorphed")
-        or (ctx.spectating_over_peer_id ~= nil and ctx.spectating_over_peer_id ~= ctx.my_id)
-    then
+    if not player_fns.is_my_player_in_control() then
         return
     end
-    local item = player_fns.get_active_held_item(player)
+    local item = player_fns.get_active_held_item(ctx.my_player.entity)
     if item ~= nil and item ~= 0 and EntityGetIsAlive(item) then
         return item
     end

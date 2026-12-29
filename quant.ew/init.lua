@@ -60,6 +60,10 @@ if GameHasFlagRun("ending_game_completed") then
 end
 
 local function load_modules()
+    if ctx.proxy_opt.custom_potions then
+        -- Has to be before everything that reads the list of status effects.
+        ctx.load_system("custom_potions")
+    end
     ctx.load_system("uniq_flags")
     ctx.load_system("ewext_init")
 
@@ -114,6 +118,9 @@ local function load_modules()
     end
     if ctx.proxy_opt.sell_items then
         ctx.load_system("sell_items")
+    end
+    if ctx.proxy_opt.drop_gold then
+        ctx.load_system("drop_gold")
     end
     if ctx.proxy_opt.roguelite then
         ctx.load_system("roguelite")

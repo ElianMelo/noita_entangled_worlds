@@ -122,6 +122,15 @@ local function build_settings()
                     scope = MOD_SETTING_SCOPE_RUNTIME,
                 },
                 {
+                    id = "rebind_drop_gold",
+                    ui_name = "Drop gold button",
+                    ui_description = "press to drop 10 gold for teammates, hold to drop more, if the lobby allows it",
+                    value_default = "11",
+                    ui_fn = ui_get_input,
+                    is_waiting_for_input = false,
+                    scope = MOD_SETTING_SCOPE_RUNTIME,
+                },
+                {
                     id = "rebind_lspectate",
                     ui_name = "spectate left Button",
                     ui_description = "left",
