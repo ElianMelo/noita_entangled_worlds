@@ -1217,6 +1217,9 @@ impl App {
                         Some(TreeAction::Buy(id)) => {
                             netman.buy_upgrade(id);
                         }
+                        Some(TreeAction::Reset(reset)) => {
+                            netman.reset_upgrades(reset);
+                        }
                         Some(TreeAction::SetEnabled(enabled)) => {
                             self.app_saved_state.game_settings.roguelite = Some(enabled);
                             netman.set_roguelite_enabled(Some(enabled));

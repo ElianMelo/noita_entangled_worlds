@@ -25,8 +25,6 @@ local RED = { 0.9, 0.45, 0.4 }
 
 -- The game may need some time to notice that the gun is different, there is no gun in the hand until then.
 local MAX_MISSING_FRAMES = 10
--- Clicks in the menu shouldn't shoot. A bit longer than a frame, so the last click doesn't do it either.
-local BLOCK_FRAMES = 10
 
 local gui = GuiCreate()
 
@@ -46,16 +44,6 @@ local function get_held_gun()
     local item = player_fns.get_active_held_item(ctx.my_player.entity)
     if item ~= nil and item ~= 0 and EntityGetIsAlive(item) and fitting.is_customizable(item) then
         return item
-    end
-end
-
-local function block_shots(gun)
-    local ability = EntityGetFirstComponentIncludingDisabled(gun, "AbilityComponent")
-    local until_frame = GameGetFrameNum() + BLOCK_FRAMES
-    for _, field in ipairs({ "mNextFrameUsable", "mReloadNextFrameUsable" }) do
-        if ComponentGetValue2(ability, field) < until_frame then
-            ComponentSetValue2(ability, field, until_frame)
-        end
     end
 end
 
@@ -150,7 +138,7 @@ local function draw_attachment(state, attachment, x, y, right)
     local installed = state.attachments[attachment.category]
     local is_installed = installed ~= nil and installed.info.id == attachment.id
     draw_text(x, y, attachment.name .. " (" .. attachment.points .. " points)", is_installed and YELLOW or WHITE)
-    draw_text(x, y + 10, parts.describe(attachment), GRAY)
+    draw_text(x, y + 10, parts.describe(attachment, state.has_magazine == true), GRAY)
 
     if is_installed then
         if draw_button_right(right, y, "[Remove: get " .. get_refund(attachment) .. " gold]", WHITE) then
@@ -255,7 +243,8 @@ function gunsmith.update()
         return
     end
     missing_frames = 0
-    block_shots(gun)
+    -- Clicks in the menu shouldn't shoot.
+    fitting.block_shots(gun)
     draw(gun)
 end
 

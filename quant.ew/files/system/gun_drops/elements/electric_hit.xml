@@ -1,0 +1,8 @@
+<!-- Added to bullets of electric guns, the value is also in elements.lua. -->
+<Entity>
+    <HitEffectComponent
+        condition_effect="WET"
+        value="30"
+        effect_hit="CRITICAL_HIT_BOOST">
+    </HitEffectComponent>
+</Entity>

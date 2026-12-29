@@ -1,0 +1,55 @@
+<!-- The game's creature, but it's on the side of players. ew_synced lets others see it, it isn't an enemy. -->
+<Entity tags="ew_synced,ew_summon">
+    <Base file="data/entities/animals/shotgunner_weak.xml">
+        <GenomeDataComponent
+            herd_id="player"
+            berserk_dont_attack_friends="1">
+        </GenomeDataComponent>
+
+        <AnimalAIComponent
+            attack_ranged_entity_file="mods/quant.ew/files/system/gun_drops/shotgun_pellet.xml"
+            needs_food="0"
+            aggressiveness_min="100"
+            aggressiveness_max="100"
+            attack_if_damaged_probability="0"
+            escape_if_damaged_probability="0"
+            dont_counter_attack_own_herd="1"
+            max_distance_to_move_from_home="140">
+        </AnimalAIComponent>
+
+        <DamageModelComponent
+            hp="0.9">
+        </DamageModelComponent>
+
+        <CameraBoundComponent
+            max_count="50"
+            distance="9000000">
+        </CameraBoundComponent>
+    </Base>
+
+    <VariableStorageComponent
+        _tags="no_gold_drop">
+    </VariableStorageComponent>
+
+    <!-- Set by summons.lua. -->
+    <VariableStorageComponent
+        _tags="ew_synced_var"
+        name="ew_summoner"
+        value_string=""
+        value_int="0"
+        value_float="0">
+    </VariableStorageComponent>
+
+    <LuaComponent
+        script_source_file="mods/quant.ew/files/system/classes/summons/init.lua"
+        execute_on_added="1"
+        remove_after_executed="1">
+    </LuaComponent>
+
+    <Entity>
+        <GameEffectComponent
+            effect="PROTECTION_ALL"
+            frames="20">
+        </GameEffectComponent>
+    </Entity>
+</Entity>

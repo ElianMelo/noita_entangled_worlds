@@ -1,0 +1,14 @@
+<!-- Bullets of the game's enemies, but they can't hurt teammates of the shooter. -->
+<Entity>
+    <Base file="data/entities/projectiles/machinegun_bullet_slower.xml">
+        <ProjectileComponent
+            friendly_fire="0"
+            damage="0.11"
+            speed_min="550"
+            speed_max="650"
+            direction_random_rad="0.03"
+            camera_shake_when_shot="1"
+            muzzle_flash_file="data/entities/particles/muzzle_flashes/muzzle_flash_small.xml">
+        </ProjectileComponent>
+    </Base>
+</Entity>

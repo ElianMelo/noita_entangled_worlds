@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     DefaultSettings, GameSettings,
-    roguelite::{Earned, Levels, Progress, Roguelite, RogueliteRun, values_for_mod},
+    roguelite::{Earned, Levels, Progress, Reset, Roguelite, RogueliteRun, values_for_mod},
 };
 
 /// Names of levels come from other players.
@@ -57,13 +57,22 @@ impl NetManager {
     }
 
     pub(crate) fn buy_upgrade(&self, id: &str) -> bool {
+        self.change_roguelite(|roguelite| roguelite.buy(id))
+    }
+
+    pub(crate) fn reset_upgrades(&self, reset: Reset) -> bool {
+        self.change_roguelite(|roguelite| roguelite.reset(reset))
+    }
+
+    /// `change` returns `false` if it didn't do anything.
+    fn change_roguelite(&self, change: impl FnOnce(&mut Roguelite) -> bool) -> bool {
         if !self.is_host() {
             return false;
         }
         {
             let mut settings = self.settings.lock().unwrap();
             let mut roguelite = self.roguelite.lock().unwrap();
-            if !roguelite.buy(id) {
+            if !change(&mut roguelite) {
                 return false;
             }
             if !self.roguelite_run_started.load(Ordering::SeqCst) {
@@ -410,6 +419,15 @@ mod tests {
                 client.netman.is_roguelite_enabled() == enabled
             });
         }
+
+        // Before the run it can be changed freely.
+        assert!(host.netman.buy_upgrade("mana_max"));
+        assert_eq!(host.view().2["mana_max"], 1);
+        assert!(!client.netman.reset_upgrades(Reset::Everything));
+        assert!(host.netman.reset_upgrades(Reset::Upgrades));
+        assert_eq!(host.view().1.coins, 100);
+        wait_for("client to see the reset", || client.view() == host.view());
+        assert!(client.view().2.is_empty());
 
         // Bought before the run, so everyone has it.
         assert!(!host.netman.buy_upgrade("wand_offer"));

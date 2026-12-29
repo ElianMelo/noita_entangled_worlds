@@ -1,0 +1,7 @@
+<!-- Added to bullets of nature guns. -->
+<Entity>
+    <HitEffectComponent
+        value_string="mods/quant.ew/files/system/gun_drops/elements/vines.xml"
+        effect_hit="LOAD_UNIQUE_CHILD_ENTITY">
+    </HitEffectComponent>
+</Entity>

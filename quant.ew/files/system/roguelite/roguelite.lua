@@ -6,6 +6,7 @@
 
 local dir = "mods/quant.ew/files/system/roguelite/"
 
+local stats = dofile_once("mods/quant.ew/files/core/player_stats.lua")
 local tether = dofile_once("mods/quant.ew/files/system/player_tether/player_tether.lua")
 local wands = dofile_once(dir .. "wands.lua")
 local wand_offer = dofile_once(dir .. "wand_offer.lua")
@@ -24,20 +25,6 @@ local BOUGHT_MARKER = "ew_roguelite_bought"
 
 local BOSS_TAGS = { "boss", "miniboss", "boss_dragon" }
 local BOSS_FILES = { "/boss_fish/fish_giga", "/boss_gate/gate_monster_" }
-
-local DAMAGE_TYPES = {
-    "melee",
-    "projectile",
-    "explosion",
-    "electricity",
-    "fire",
-    "drill",
-    "slice",
-    "ice",
-    "physics_hit",
-    "radioactive",
-    "poison",
-}
 
 local SPELL_LEVEL = 2
 
@@ -199,13 +186,6 @@ end
 
 ---- Upgrades
 
-local function add_gold(amount)
-    local wallet = EntityGetFirstComponentIncludingDisabled(ctx.my_player.entity, "WalletComponent")
-    if wallet ~= nil then
-        ComponentSetValue2(wallet, "money", ComponentGetValue2(wallet, "money") + amount)
-    end
-end
-
 util.add_cross_call("ew_roguelite_gold", function(who, amount)
     if who ~= ctx.my_player.entity or amount <= 0 then
         return
@@ -214,69 +194,22 @@ util.add_cross_call("ew_roguelite_gold", function(who, amount)
     local whole = math.floor(gold_left)
     if whole > 0 then
         gold_left = gold_left - whole
-        add_gold(whole)
+        stats.add_gold(whole)
     end
 end)
 
-local function add_max_health(player, amount)
-    if ctx.proxy_opt.game_mode == "shared_health" then
-        -- Everyone has the same health, the host keeps it.
-        if ctx.is_host then
-            local health = ctx.cap.health
-            health.set_max_health(health.max_health() + amount)
-            health.set_health(health.health() + amount)
-        end
-        return
-    end
-    local hp, max_hp, has_hp = util.get_ent_health(player)
-    if has_hp then
-        util.set_ent_health(player, { hp + amount, max_hp + amount })
-    end
-end
-
-local function reduce_damage(player, percent)
-    local damage_model = EntityGetFirstComponentIncludingDisabled(player, "DamageModelComponent")
-    if damage_model == nil then
-        return
-    end
-    for _, damage_type in ipairs(DAMAGE_TYPES) do
-        local multiplier = ComponentObjectGetValue2(damage_model, "damage_multipliers", damage_type)
-        if multiplier ~= nil then
-            ComponentObjectSetValue2(
-                damage_model,
-                "damage_multipliers",
-                damage_type,
-                multiplier * (1 - percent / 100)
-            )
-        end
-    end
-end
-
-local function increase_meta(player, component_name, fields, percent)
-    local component = EntityGetFirstComponentIncludingDisabled(player, component_name)
-    if component == nil or percent == 0 then
-        return
-    end
-    for _, field in ipairs(fields) do
-        local old = tonumber(ComponentGetMetaCustom(component, field))
-        if old ~= nil then
-            ComponentSetMetaCustom(component, field, old * (1 + percent / 100))
-        end
-    end
-end
-
 local function apply_to_new_player(player)
     if value("max_health") > 0 then
-        add_max_health(player, value("max_health") / 25)
+        stats.add_max_health(player, value("max_health") / 25)
     end
     if value("resist") > 0 then
-        reduce_damage(player, value("resist"))
+        stats.reduce_damage(player, value("resist"))
     end
     if value("start_gold") > 0 then
-        add_gold(value("start_gold"))
+        stats.add_gold(value("start_gold"))
     end
-    increase_meta(player, "CharacterDataComponent", { "fly_time_max" }, value("levitation"))
-    increase_meta(
+    stats.increase_meta(player, "CharacterDataComponent", { "fly_time_max" }, value("levitation"))
+    stats.increase_meta(
         player,
         "CharacterPlatformingComponent",
         { "run_velocity", "velocity_min_x", "velocity_max_x", "fly_velocity_x" },
@@ -291,17 +224,6 @@ local function apply_to_new_player(player)
         local count = tonumber(GlobalsGetValue("TEMPLE_PERK_REROLL_COUNT", "0")) or 0
         GlobalsSetValue("TEMPLE_PERK_REROLL_COUNT", tostring(count - value("perk_reroll")))
     end
-end
-
--- Different for every player, unless they should start with the same things.
-local function get_seed()
-    if ctx.proxy_opt.same_loadout then
-        return 0, 0
-    end
-    -- Same parts of the id as in ew_per_peer_seed, but small enough to be a position in the world.
-    local x = tonumber(string.sub(ctx.my_id, 8, 12), 16) or 0
-    local y = tonumber(string.sub(ctx.my_id, 12), 16) or 0
-    return x % 1999, y % 1997
 end
 
 local function give_perks(player, amount, seed_x, seed_y)
@@ -326,7 +248,7 @@ end
 
 local function give_gifts(player)
     local x, y = EntityGetTransform(player)
-    local seed_x, seed_y = get_seed()
+    local seed_x, seed_y = stats.get_seed()
     for i = 1, value("start_potion") do
         -- What is inside depends on the place where it was created.
         local potion = EntityLoad("data/entities/items/pickup/potion.xml", seed_x + i * 71, seed_y - i * 37)
@@ -354,24 +276,7 @@ function module.on_projectile_fired_post(shooter, projectile)
     if component == nil then
         return
     end
-    local damage = 1 + value("damage") / 100
-    if damage > 1 then
-        -- Negative damage is healing.
-        local own = ComponentGetValue2(component, "damage")
-        if own > 0 then
-            ComponentSetValue2(component, "damage", own * damage)
-        end
-        for _, damage_type in ipairs(DAMAGE_TYPES) do
-            local typed = ComponentObjectGetValue2(component, "damage_by_type", damage_type)
-            if typed ~= nil and typed > 0 then
-                ComponentObjectSetValue2(component, "damage_by_type", damage_type, typed * damage)
-            end
-        end
-        local explosion = ComponentObjectGetValue2(component, "config_explosion", "damage")
-        if explosion ~= nil and explosion > 0 then
-            ComponentObjectSetValue2(component, "config_explosion", "damage", explosion * damage)
-        end
-    end
+    stats.multiply_damage(component, 1 + value("damage") / 100)
     if value("crit") > 0 then
         local chance = ComponentObjectGetValue2(component, "damage_critical", "chance")
         if chance ~= nil then
@@ -424,7 +329,8 @@ function module.on_local_player_spawn(my_player)
     end
     apply_to_new_player(my_player.entity)
     GlobalsSetValue(PENDING_GIFTS, "1")
-    if value("wand_offer") > 0 then
+    -- With classes everyone gets something made for their class instead.
+    if value("wand_offer") > 0 and not ctx.proxy_opt.classes then
         wand_offer.start()
     end
 end

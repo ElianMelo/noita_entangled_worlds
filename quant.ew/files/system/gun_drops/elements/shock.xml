@@ -1,0 +1,11 @@
+<!-- Shorter than the one of the game, as weapons hit often. -->
+<Entity>
+    <InheritTransformComponent>
+    </InheritTransformComponent>
+
+    <GameEffectComponent
+        effect="ELECTROCUTION"
+        frames="18"
+        disable_movement="1">
+    </GameEffectComponent>
+</Entity>

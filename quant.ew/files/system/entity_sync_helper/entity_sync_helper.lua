@@ -86,6 +86,16 @@ if ctx.proxy_opt.roguelite then
     roguelite = dofile_once("mods/quant.ew/files/system/roguelite/roguelite.lua")
 end
 
+local boss_arenas
+if ctx.proxy_opt.boss_arenas then
+    boss_arenas = dofile_once("mods/quant.ew/files/system/boss_arenas/boss_arenas.lua")
+end
+
+local classes
+if ctx.proxy_opt.classes then
+    classes = dofile_once("mods/quant.ew/files/system/classes/classes.lua")
+end
+
 local thrown = {}
 
 local dead = {}
@@ -182,6 +192,12 @@ util.add_cross_call("ew_death_notify", function(entity, wait_on_kill, x, y, file
     end
     if roguelite ~= nil then
         roguelite.enemy_died(entity, file, responsible)
+    end
+    if boss_arenas ~= nil then
+        boss_arenas.enemy_died(entity)
+    end
+    if classes ~= nil then
+        classes.enemy_died(entity, responsible)
     end
 end)
 

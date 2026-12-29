@@ -1,0 +1,5 @@
+<!-- Every creature has its own file, that's how summons.lua knows which one to create. -->
+<Entity>
+    <Base file="mods/quant.ew/files/system/classes/summons/orb.xml">
+    </Base>
+</Entity>

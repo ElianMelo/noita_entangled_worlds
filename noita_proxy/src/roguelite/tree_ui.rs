@@ -8,7 +8,7 @@ use eframe::egui::{
     TextureHandle, TextureOptions, Ui, Vec2, pos2, vec2,
 };
 
-use super::{Branch, CantBuy, Levels, NODES, Node, Progress, get_node, icons};
+use super::{Branch, CantBuy, Levels, NODES, Node, Progress, Reset, get_node, icons};
 use crate::lang::{tr, tr_a};
 
 const SPACING: Vec2 = vec2(124.0, 118.0);
@@ -49,6 +49,7 @@ pub(crate) struct TreeState {
 pub(crate) enum TreeAction {
     Buy(&'static str),
     SetEnabled(bool),
+    Reset(Reset),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -103,6 +104,8 @@ pub(crate) struct TreeView {
     last_levels: Option<Levels>,
     /// Counts up to the real number.
     shown_coins: f32,
+    /// The host clicked on the reset button, and has to choose what to reset.
+    asks_about_reset: bool,
 }
 
 /// Fluent marks where the inserted text starts and ends with symbols our fonts don't have.
@@ -259,9 +262,24 @@ impl TreeView {
                     if self.moved && ui.button(tr("tree_reset_view")).clicked() {
                         self.moved = false;
                     }
+                    if state.is_host
+                        && ui
+                            .add_enabled(
+                                !state.progress.is_empty(),
+                                egui::Button::new(tr("tree_reset")),
+                            )
+                            .clicked()
+                    {
+                        self.asks_about_reset = !self.asks_about_reset;
+                    }
                 });
             });
         });
+        if self.asks_about_reset {
+            if let Some(reset) = self.ask_about_reset(ui, state) {
+                action = Some(TreeAction::Reset(reset));
+            }
+        }
 
         let hint = |ui: &mut Ui, color: Color32, id: &str| {
             ui.label(RichText::new(tr(id)).color(color));
@@ -282,6 +300,42 @@ impl TreeView {
             _ => hint(ui, Color32::GRAY, "tree_before_run"),
         }
         action
+    }
+
+    fn ask_about_reset(&mut self, ui: &mut Ui, state: &TreeState) -> Option<Reset> {
+        let mut result = None;
+        if !state.is_host || state.progress.is_empty() {
+            self.asks_about_reset = false;
+            return None;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(tr("tree_reset_ask")).color(Color32::YELLOW));
+            let spent = state.progress.spent();
+            if spent > 0
+                && ui
+                    .button(tr_value("tree_reset_upgrades", spent))
+                    .on_hover_text(tr("tree_reset_upgrades_desc"))
+                    .clicked()
+            {
+                result = Some(Reset::Upgrades);
+            }
+            if ui
+                .button(RichText::new(tr("tree_reset_everything")).color(MISSING))
+                .on_hover_text(tr("tree_reset_everything_desc"))
+                .clicked()
+            {
+                result = Some(Reset::Everything);
+            }
+            if ui.button(tr("tree_reset_cancel")).clicked() {
+                self.asks_about_reset = false;
+            }
+        });
+        if result.is_some() {
+            self.asks_about_reset = false;
+            // The tree gets small again.
+            self.moved = false;
+        }
+        result
     }
 
     /// Moves the view, so that everything that is shown fits.
@@ -707,6 +761,7 @@ mod tests {
         view: TreeView,
         state: TreeState,
         time: f64,
+        shapes: Vec<Shape>,
     }
 
     impl Screen {
@@ -726,6 +781,7 @@ mod tests {
                     is_host: true,
                 },
                 time: 0.0,
+                shapes: vec![],
             };
             screen.frame(vec![]);
             screen
@@ -759,7 +815,34 @@ mod tests {
             for clipped in &output.shapes {
                 collect(&clipped.shape, &mut texts);
             }
+            self.shapes = output
+                .shapes
+                .into_iter()
+                .map(|clipped| clipped.shape)
+                .collect();
             (action, texts)
+        }
+
+        fn find(&mut self, text: &str) -> Option<Pos2> {
+            fn find(shape: &Shape, wanted: &str) -> Option<Pos2> {
+                match shape {
+                    Shape::Text(text) if text.galley.text() == wanted => {
+                        Some(text.visual_bounding_rect().center())
+                    }
+                    Shape::Vec(shapes) => shapes.iter().find_map(|shape| find(shape, wanted)),
+                    _ => None,
+                }
+            }
+            self.frame(vec![]);
+            self.shapes.iter().find_map(|shape| find(shape, text))
+        }
+
+        /// Clicks on the button with this text, returns what it does.
+        fn click_button(&mut self, text: &str) -> Option<TreeAction> {
+            let pos = self
+                .find(text)
+                .unwrap_or_else(|| panic!("{text:?} isn't on the screen"));
+            self.click_at(pos)
         }
 
         /// Clicks on the upgrade, returns what it does.
@@ -772,7 +855,10 @@ mod tests {
                 .ctx
                 .read_response(Id::new(("upgrade", id)))
                 .unwrap_or_else(|| panic!("{id} isn't on the screen"));
-            let pos = hitbox.rect.center();
+            self.click_at(hitbox.rect.center())
+        }
+
+        fn click_at(&mut self, pos: Pos2) -> Option<TreeAction> {
             let mut result = None;
             for pressed in [true, false] {
                 let button = Event::PointerButton {
@@ -806,6 +892,42 @@ mod tests {
         assert!(texts.contains(&tr("tree_client")), "{texts}");
         assert!(!texts.contains(&tr("tree_use")), "{texts}");
         assert!(texts.contains("0/83"), "{texts}");
+    }
+
+    #[test]
+    fn reset_has_to_be_confirmed() {
+        let mut screen = Screen::new(5, &[("mana_max", 2)]);
+        let upgrades = tr_value("tree_reset_upgrades", 30);
+        assert_eq!(screen.find(&upgrades), None);
+
+        assert_eq!(screen.click_button(&tr("tree_reset")), None);
+        assert_eq!(screen.click_button(&tr("tree_reset_cancel")), None);
+        assert_eq!(screen.find(&upgrades), None);
+
+        for (button, reset) in [
+            (upgrades, Reset::Upgrades),
+            (tr("tree_reset_everything"), Reset::Everything),
+        ] {
+            assert_eq!(screen.click_button(&tr("tree_reset")), None);
+            let action = screen.click_button(&button);
+            assert_eq!(action, Some(TreeAction::Reset(reset)));
+            assert_eq!(screen.find(&button), None);
+        }
+    }
+
+    #[test]
+    fn only_the_host_can_reset_the_tree() {
+        let mut screen = Screen::new(5, &[("mana_max", 2)]);
+        assert!(screen.find(&tr("tree_reset")).is_some());
+        screen.state.is_host = false;
+        assert_eq!(screen.find(&tr("tree_reset")), None);
+    }
+
+    #[test]
+    fn empty_tree_cant_be_reset() {
+        let mut screen = Screen::new(0, &[]);
+        screen.click_button(&tr("tree_reset"));
+        assert_eq!(screen.find(&tr("tree_reset_everything")), None);
     }
 
     #[test]

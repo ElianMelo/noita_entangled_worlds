@@ -1,0 +1,12 @@
+<!-- Weapons that move, trails and chains. melee.lua sets the image and moves it, and creates another one if an attack
+     takes longer. Without the lifetime they would stay in the world if the game is closed during an attack. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="900">
+    </LifetimeComponent>
+
+    <SpriteComponent
+        image_file="mods/quant.ew/files/system/classes/weapons/sword.png"
+        z_index="-1.6">
+    </SpriteComponent>
+</Entity>

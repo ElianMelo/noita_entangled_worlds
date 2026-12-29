@@ -1,4 +1,4 @@
-"""Draws skins of dropped guns and icons of their attachments.
+"""Draws dropped guns that enemies don't have, skins of all of them, and icons of their attachments.
 
 Run it from the root of the repository after changing something here, the results are committed. Needs Pillow.
 """
@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 GUN_DROPS = Path("quant.ew/files/system/gun_drops")
-GUNS = ["rifle", "shotgun", "sniper"]
+GUNS = ["rifle", "shotgun", "sniper", "pistol", "smg", "revolver"]
 
 
 def rgb(code):
@@ -20,6 +20,59 @@ DARK, STEEL, LIGHT = rgb("26282e"), rgb("545a66"), rgb("8e96a4")
 WOOD, WOOD_DARK = rgb("784a28"), rgb("54321c")
 # How bright a skin should be there. The lens of the sniper rifle isn't here, it's never painted.
 SHADES = {DARK: 0, WOOD_DARK: 1, STEEL: 2, WOOD: 2, LIGHT: 3}
+
+
+# Guns that aren't from the game, in the same style: where the hand is, and the drawing.
+NEW_GUNS = {
+    "pistol": (
+        2,
+        """
+..........
+.slllllllS
+.ddssssddd
+.nndd.....
+.nNd......
+.NN.......""",
+    ),
+    "smg": (
+        3,
+        """
+..............
+dddsssssssd...
+d.dllllllsSSSl
+d.nnddssdd....
+d.nN..ds......
+..N...ds......""",
+    ),
+    "revolver": (
+        2,
+        """
+...........d
+..dsllllllll
+..ssldldddSS
+.nndssd.....
+.nN.d.......
+nNN.........""",
+    ),
+}
+GUN_COLORS = {"d": DARK, "s": STEEL, "S": STEEL, "l": LIGHT, "n": WOOD, "N": WOOD_DARK}
+
+
+def make_new_guns():
+    template = (GUN_DROPS / "rifle_sprite.xml").read_text()
+    for name, (grip_x, drawing) in NEW_GUNS.items():
+        rows = drawing.split()
+        assert len(rows) == 6 and all(len(row) == len(rows[0]) for row in rows), name
+        image = Image.new("RGBA", (len(rows[0]), len(rows)))
+        for y, row in enumerate(rows):
+            for x, pixel in enumerate(row):
+                if pixel != ".":
+                    image.putpixel((x, y), GUN_COLORS[pixel])
+        image.save(GUN_DROPS / f"{name}.png")
+        xml = template.replace("rifle.png", f"{name}.png")
+        xml = xml.replace('offset_x="4"', f'offset_x="{grip_x}"')
+        xml = xml.replace('frame_width="16"', f'frame_width="{image.width}"')
+        (GUN_DROPS / f"{name}_sprite.xml").write_text(xml, newline="\n")
 
 
 def camo(x, y, shade, color):
@@ -66,7 +119,135 @@ def engraved(x, y, shade, color):
     return "4a4452" if shade == 3 else "38333f"
 
 
-SKINS = [camo, winter, metallic, painted, engraved]
+def desert(x, y, shade, color):
+    patch = (x // 3 + (2 * x + y) // 5) % 3
+    dark = ["4a3b26", "5a482e", "40331f"]
+    normal = ["d2b27a", "b58f57", "e3cb99"]
+    bright = ["ead6a8", "cba66c", "f3e4c2"]
+    return [dark, dark, normal, bright][shade][patch]
+
+
+def jungle(x, y, shade, color):
+    # Leaves.
+    leaf = (x + y) % 5 == 0 or (x - y) % 5 == 0
+    if shade < 2:
+        return "15301c" if leaf else "0f2415"
+    if leaf:
+        return "8fd14a" if shade == 3 else "6cb038"
+    return "2f7a3a" if shade == 3 else "23602d"
+
+
+def digital(x, y, shade, color):
+    # Squares like on modern uniforms.
+    square = (x // 2 * 7 + y // 2 * 5 + (x // 2) * (y // 2) * 3) % 4
+    if shade < 2:
+        return ["20262e", "2a323c", "191e25", "2a323c"][square]
+    normal = ["6f7f8f", "9fb0bf", "4a5866", "c3cfd9"]
+    bright = ["8798a8", "b7c6d3", "5f6f7f", "dde6ee"]
+    return (bright if shade == 3 else normal)[square]
+
+
+def carbon(x, y, shade, color):
+    # Woven fibers with a red line.
+    if shade == 3 and y % 6 == 1:
+        return "e2343c"
+    weave = (x + y) % 4 < 2
+    return [["0d0e11", "14161a"], ["0d0e11", "14161a"], ["1c1f25", "2f343d"], ["2f343d", "4a515e"]][shade][weave]
+
+
+def gold(x, y, shade, color):
+    shine = (x + 2 * y) % 7
+    if shade < 2:
+        return "6b4310" if shine % 2 else "835516"
+    normal = ["d99a26", "e8b23a", "f6cf5c", "fff3b0", "f6cf5c", "e8b23a", "d99a26"]
+    bright = ["efb93c", "f8d462", "ffe88e", "ffffff", "ffe88e", "f8d462", "efb93c"]
+    return (bright if shade == 3 else normal)[shine]
+
+
+def rusted(x, y, shade, color):
+    spot = (x * 5 + y * 3 + x * y) % 5
+    dark = ["3a2013", "2c1a12", "4a2917", "2c1a12", "3a2013"]
+    normal = ["8a4a22", "a65d2a", "6e6a66", "7a3e1d", "b8703a"]
+    bright = ["b06a35", "c98348", "8f8b86", "9c5528", "d99a5c"]
+    return [dark, dark, normal, bright][shade][spot]
+
+
+def tiger(x, y, shade, color):
+    stripe = (x + (y // 2)) % 4 == 0 or (x + y // 2) % 7 == 3
+    if shade < 2:
+        return "1a120c" if stripe else "7a3d10"
+    if stripe:
+        return "1a120c"
+    return "ffb648" if shade == 3 else "f08a24"
+
+
+def lava(x, y, shade, color):
+    # Glowing cracks in dark rock.
+    crack = (x * 3 + y * 5) % 7
+    if crack == 0:
+        return "ffe27a"
+    if crack in (3, 5):
+        return "ff7a1f" if shade > 1 else "c23b12"
+    return "4a2a28" if shade == 3 else "2e1a1c" if shade == 2 else "1c1013"
+
+
+def galaxy(x, y, shade, color):
+    if (x * 7 + y * 11) % 13 == 0:
+        return "ffffff"
+    cloud = (x + y * 2) // 3 % 4
+    if shade < 2:
+        return ["120f2e", "1b1440", "120f2e", "0d1a3c"][cloud]
+    normal = ["2b1f6b", "5a2a9a", "a23cb8", "2a4fb0"]
+    bright = ["4432a0", "7d44c8", "d062dc", "4a7be0"]
+    return (bright if shade == 3 else normal)[cloud]
+
+
+def neon(x, y, shade, color):
+    # Dark with bright edges, like signs at night.
+    if shade == 3:
+        return "3cf7ff" if x % 6 < 3 else "ff3cc8"
+    if shade == 2 and (x + y) % 6 == 0:
+        return "b6ff3c"
+    return "0f1020" if shade < 2 else "1c1d3a"
+
+
+def frozen(x, y, shade, color):
+    crystal = (x * 2 + y * 3) % 5
+    if shade < 2:
+        return ["1d4a78", "2a6297", "17406a", "2a6297", "1d4a78"][crystal]
+    normal = ["5bb4e6", "8fd6f5", "c9f1ff", "6fc3ec", "ffffff"]
+    return "ffffff" if shade == 3 and crystal % 2 else normal[crystal]
+
+
+def dragon(x, y, shade, color):
+    # Scales, each one is light at the top.
+    row = y // 2
+    scale = (x + (row % 2) * 2) % 4
+    if shade < 2:
+        return "2b0d14" if scale == 0 else "431420"
+    colors = ["5e1420", "a81f30", "d8384a", "a81f30"] if shade == 2 else ["8a1c2c", "d8384a", "ff7a6a", "d8384a"]
+    return colors[scale]
+
+
+SKINS = [
+    camo,
+    winter,
+    metallic,
+    painted,
+    engraved,
+    desert,
+    jungle,
+    digital,
+    carbon,
+    gold,
+    rusted,
+    tiger,
+    lava,
+    galaxy,
+    neon,
+    frozen,
+    dragon,
+]
 
 
 def make_skins():
@@ -632,6 +813,7 @@ def make_laser_line():
     )
 
 
+make_new_guns()
 make_skins()
 make_icons()
 make_laser_line()

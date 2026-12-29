@@ -36,9 +36,12 @@ pub struct GameSettings {
     pub sell_price_percent: Option<u32>,
     pub drop_gold: Option<bool>,
     pub custom_potions: Option<bool>,
+    pub custom_potion_chance: Option<u32>,
     pub gun_drops: Option<bool>,
     pub gun_drop_chance: Option<u32>,
     pub mage_with_a_gun: Option<bool>,
+    pub classes: Option<bool>,
+    pub boss_arenas: Option<bool>,
     pub nice_terraforming: Option<bool>,
     pub same_loadout: Option<bool>,
     pub disable_kummitus: Option<bool>,
@@ -85,9 +88,12 @@ pub struct DefaultSettings {
     pub sell_price_percent: u32,
     pub drop_gold: bool,
     pub custom_potions: bool,
+    pub custom_potion_chance: u32,
     pub gun_drops: bool,
     pub gun_drop_chance: u32,
     pub mage_with_a_gun: bool,
+    pub classes: bool,
+    pub boss_arenas: bool,
     pub nice_terraforming: bool,
     pub same_loadout: bool,
     pub duplicate: bool,
@@ -134,9 +140,12 @@ impl Default for DefaultSettings {
             sell_price_percent: 50,
             drop_gold: true,
             custom_potions: false,
+            custom_potion_chance: 40,
             gun_drops: true,
             gun_drop_chance: 30,
             mage_with_a_gun: false,
+            classes: false,
+            boss_arenas: false,
             nice_terraforming: true,
             same_loadout: false,
             duplicate: false,
@@ -588,6 +597,40 @@ impl GameSettings {
                 {
                     game_settings.custom_potions = Some(temp)
                 }
+                if temp {
+                    ui.horizontal(|ui| {
+                        ui.label(tr("custom_potion_chance"));
+                        let mut temp = game_settings
+                            .custom_potion_chance
+                            .unwrap_or(def.custom_potion_chance);
+                        if ui
+                            .add(Slider::new(&mut temp, 5..=100).suffix("%"))
+                            .changed()
+                        {
+                            game_settings.custom_potion_chance = Some(temp)
+                        }
+                    });
+                }
+            }
+            {
+                let mut temp = game_settings.classes.unwrap_or(def.classes);
+                if ui
+                    .checkbox(&mut temp, tr("classes"))
+                    .on_hover_text(tr("classes_desc"))
+                    .changed()
+                {
+                    game_settings.classes = Some(temp)
+                }
+            }
+            {
+                let mut temp = game_settings.boss_arenas.unwrap_or(def.boss_arenas);
+                if ui
+                    .checkbox(&mut temp, tr("boss_arenas"))
+                    .on_hover_text(tr("boss_arenas_desc"))
+                    .changed()
+                {
+                    game_settings.boss_arenas = Some(temp)
+                }
             }
             ui.add_space(10.0);
             ui.label(tr("tree_title"));
@@ -921,6 +964,31 @@ mod test {
     }
 
     #[test]
+    fn chance_of_custom_potions_is_shown_only_with_them() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+        let is_chance_shown = |settings: &mut GameSettings| {
+            let texts = show(&ctx, settings, Vec::new());
+            texts.iter().any(|(t, _)| *t == tr("custom_potion_chance"))
+        };
+        assert!(!is_chance_shown(&mut settings));
+        settings.custom_potions = Some(true);
+        assert!(is_chance_shown(&mut settings));
+    }
+
+    #[test]
+    fn classes_and_arenas_are_off_until_they_are_turned_on() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+        assert!(!DefaultSettings::default().classes);
+        assert!(!DefaultSettings::default().boss_arenas);
+        click(&ctx, &mut settings, &tr("classes"));
+        assert_eq!((settings.classes, settings.boss_arenas), (Some(true), None));
+        click(&ctx, &mut settings, &tr("boss_arenas"));
+        assert_eq!(settings.boss_arenas, Some(true));
+    }
+
+    #[test]
     fn upgrade_tree_is_off_until_it_is_turned_on() {
         let ctx = Context::default();
         let mut settings = GameSettings::default();
@@ -966,9 +1034,12 @@ mod test {
             sell_price_percent: Some(75),
             drop_gold: Some(false),
             custom_potions: Some(true),
+            custom_potion_chance: Some(65),
             gun_drops: Some(false),
             gun_drop_chance: Some(80),
             mage_with_a_gun: Some(true),
+            classes: Some(true),
+            boss_arenas: Some(true),
             roguelite: Some(true),
             roguelite_levels: [("mana_max".to_string(), 1)].into(),
             ..Default::default()

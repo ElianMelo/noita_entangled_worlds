@@ -1,0 +1,12 @@
+<!-- Small explosion of explosive weapons of warriors. It only hurts enemies. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="2">
+    </LifetimeComponent>
+
+    <LuaComponent
+        script_source_file="mods/quant.ew/files/system/gun_drops/elements/burst.lua"
+        execute_every_n_frame="1"
+        remove_after_executed="1">
+    </LuaComponent>
+</Entity>

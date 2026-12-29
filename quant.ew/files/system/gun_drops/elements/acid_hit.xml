@@ -1,0 +1,7 @@
+<!-- Added to bullets of acid guns. -->
+<Entity>
+    <HitEffectComponent
+        value_string="mods/quant.ew/files/system/gun_drops/elements/corrosion.xml"
+        effect_hit="LOAD_UNIQUE_CHILD_ENTITY">
+    </HitEffectComponent>
+</Entity>

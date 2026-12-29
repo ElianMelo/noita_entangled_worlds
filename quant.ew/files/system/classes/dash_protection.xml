@@ -1,0 +1,9 @@
+<Entity>
+    <InheritTransformComponent>
+    </InheritTransformComponent>
+
+    <GameEffectComponent
+        effect="PROTECTION_ALL"
+        frames="16">
+    </GameEffectComponent>
+</Entity>

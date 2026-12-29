@@ -7,7 +7,15 @@ local dir = "mods/quant.ew/files/system/custom_potions/"
 
 ModMaterialsFileAdd(dir .. "materials.xml")
 ModLuaFileAppend("data/scripts/status_effects/status_list.lua", dir .. "append/status_list.lua")
-ModLuaFileAppend("data/scripts/items/potion.lua", dir .. "append/potion.lua")
+
+-- Scripts of items can't see settings of the lobby.
+local potion_script = dir .. "append/potion.lua"
+local chance = tonumber(ctx.proxy_opt.custom_potion_chance) or 40
+ModTextFileSetContent(
+    potion_script,
+    (ModTextFileGetContent(potion_script):gsub("local CHANCE = %d+", "local CHANCE = " .. math.floor(chance)))
+)
+ModLuaFileAppend("data/scripts/items/potion.lua", potion_script)
 
 local module = {}
 

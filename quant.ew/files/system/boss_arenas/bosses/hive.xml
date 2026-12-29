@@ -1,0 +1,56 @@
+<!-- Health is set in boss_arenas.lua. All kinds of weapons should work, so the usual resistances aren't used. -->
+<Entity tags="ew_synced,ew_arena_boss,miniboss,polymorphable_NOT,touchmagic_immunity">
+    <Base file="data/entities/animals/bigfirebug.xml">
+        <AnimalAIComponent
+            attack_ranged_max_distance="400"
+            needs_food="0"
+            aggressiveness_min="100"
+            aggressiveness_max="100"
+            escape_if_damaged_probability="0"
+            creature_detection_range_x="700"
+            creature_detection_range_y="500">
+        </AnimalAIComponent>
+
+        <DamageModelComponent
+            hp="24"
+            air_needed="0">
+            <damage_multipliers
+                melee="1"
+                projectile="1"
+                explosion="0.6"
+                electricity="0.6"
+                fire="0.3"
+                drill="0.5"
+                slice="1"
+                ice="0.6"
+                physics_hit="0.3"
+                radioactive="0.3"
+                poison="0.3">
+            </damage_multipliers>
+        </DamageModelComponent>
+
+        <CameraBoundComponent
+            max_count="50"
+            distance="9000000">
+        </CameraBoundComponent>
+    </Base>
+
+    <BossHealthBarComponent>
+    </BossHealthBarComponent>
+
+    <VariableStorageComponent
+        _tags="no_gold_drop">
+    </VariableStorageComponent>
+
+    <!-- Number of the arena. -->
+    <VariableStorageComponent
+        _tags="ew_synced_var"
+        name="ew_arena_boss"
+        value_int="2">
+    </VariableStorageComponent>
+
+    <LuaComponent
+        script_source_file="mods/quant.ew/files/system/boss_arenas/boss.lua"
+        execute_every_n_frame="10">
+    </LuaComponent>
+</Entity>

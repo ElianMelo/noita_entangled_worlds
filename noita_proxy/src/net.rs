@@ -1065,6 +1065,17 @@ impl NetManager {
             "custom_potions",
             settings.custom_potions.unwrap_or(def.custom_potions),
         );
+        state.try_ws_write_option(
+            "custom_potion_chance",
+            settings
+                .custom_potion_chance
+                .unwrap_or(def.custom_potion_chance),
+        );
+        state.try_ws_write_option("classes", settings.classes.unwrap_or(def.classes));
+        state.try_ws_write_option(
+            "boss_arenas",
+            settings.boss_arenas.unwrap_or(def.boss_arenas),
+        );
         state.try_ws_write_option("gun_drops", settings.gun_drops.unwrap_or(def.gun_drops));
         state.try_ws_write_option(
             "gun_drop_chance",

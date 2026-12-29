@@ -7,6 +7,8 @@ local parts = dofile_once("mods/quant.ew/files/system/gun_drops/parts.lua")
 
 local fitting = {}
 
+-- A bit longer than a frame, so clicks of the last one don't shoot either.
+local BLOCK_FRAMES = 10
 local ELEMENT_SLOT = 0
 local MARKER = "ew_customizable_gun"
 
@@ -19,13 +21,24 @@ function fitting.is_customizable(entity)
     return false
 end
 
-local function add_card(gun, action_id, slot)
+-- Has to be called on every frame when the gun shouldn't shoot.
+function fitting.block_shots(gun, frames)
+    local ability = EntityGetFirstComponentIncludingDisabled(gun, "AbilityComponent")
+    local until_frame = GameGetFrameNum() + (frames or BLOCK_FRAMES)
+    for _, field in ipairs({ "mNextFrameUsable", "mReloadNextFrameUsable" }) do
+        if ComponentGetValue2(ability, field) < until_frame then
+            ComponentSetValue2(ability, field, until_frame)
+        end
+    end
+end
+
+-- Also used for weapons of classes. The spell can't be taken out of the wand by hand.
+function fitting.add_card(gun, action_id, slot)
     local card = CreateItemActionEntity(action_id)
     EntityAddChild(gun, card)
     EntitySetComponentsWithTagEnabled(card, "enabled_in_world", false)
     local item = EntityGetFirstComponentIncludingDisabled(card, "ItemComponent")
     ComponentSetValue2(item, "inventory_slot", slot, 0)
-    -- Can't be taken out by hand.
     ComponentSetValue2(item, "is_frozen", true)
 end
 
@@ -40,9 +53,9 @@ function fitting.assemble(gun, slots, shot_id, element_id)
     EntityAddComponent2(gun, "VariableStorageComponent", { name = MARKER })
     EZWand(gun).capacity = slots
     if element_id ~= nil then
-        add_card(gun, element_id, ELEMENT_SLOT)
+        fitting.add_card(gun, element_id, ELEMENT_SLOT)
     end
-    add_card(gun, shot_id, slots - 1)
+    fitting.add_card(gun, shot_id, slots - 1)
 end
 
 -- Returns what is in the gun: `attachments` by category, how many `points` they are worth, `free_slots` for more of
@@ -60,6 +73,7 @@ function fitting.inspect(gun)
             state.points = state.points + attachment.points
         elseif parts.is_shot(card.action_id) then
             state.shot = { id = card.action_id, card = card.entity_id, slot = slot }
+            state.has_magazine = parts.get_shot(card.action_id).magazine ~= nil
         end
     end
     for slot = ELEMENT_SLOT + 1, wand.capacity - 1 do
@@ -117,9 +131,9 @@ function fitting.install(gun, attachment)
         table.insert(slots, state.shot.slot)
     end
     table.sort(slots)
-    add_card(gun, attachment.id, slots[1])
+    fitting.add_card(gun, attachment.id, slots[1])
     if state.shot ~= nil then
-        add_card(gun, state.shot.id, slots[#slots])
+        fitting.add_card(gun, state.shot.id, slots[#slots])
     end
     refresh(gun)
     return true

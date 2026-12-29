@@ -204,6 +204,13 @@ pub(crate) enum CantBuy {
     },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Reset {
+    /// Coins that were paid for them are given back.
+    Upgrades,
+    Everything,
+}
+
 /// What is saved between runs.
 #[derive(Debug, Clone, Default, PartialEq, Encode, Decode, Serialize, Deserialize)]
 #[serde(default)]
@@ -237,6 +244,29 @@ impl Progress {
 
     pub(crate) fn is_bought(&self, id: &str) -> bool {
         get_node(id).is_some_and(|node| node.level(&self.levels) > 0)
+    }
+
+    /// Coins that were paid for the upgrades.
+    pub(crate) fn spent(&self) -> u32 {
+        NODES
+            .iter()
+            .flat_map(|node| node.costs.iter().take(node.level(&self.levels) as usize))
+            .sum()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    fn reset(&mut self, reset: Reset) {
+        *self = match reset {
+            Reset::Upgrades => Self {
+                coins: self.coins.saturating_add(self.spent()),
+                levels: Levels::new(),
+                ..self.clone()
+            },
+            Reset::Everything => Self::default(),
+        };
     }
 
     fn buy(&mut self, node: &Node) -> Result<(), CantBuy> {
@@ -358,6 +388,26 @@ impl Roguelite {
                 false
             }
         }
+    }
+
+    /// Leaves a copy of the old file next to it, in case somebody regrets it.
+    pub(crate) fn reset(&mut self, reset: Reset) -> bool {
+        if self.progress.is_empty() {
+            return false;
+        }
+        if let Some(path) = &self.path {
+            let backup = path.with_extension("ron.before_reset");
+            if let Err(err) = self.progress.save(&backup) {
+                error!("Can't save {}: {err}", backup.display());
+                return false;
+            }
+        }
+        self.progress.reset(reset);
+        // Otherwise others could be told about coins that aren't there anymore.
+        self.pending_gain = 0;
+        info!("The tree was reset, {} coins left", self.progress.coins);
+        self.save();
+        true
     }
 
     pub(crate) fn earn(&mut self, earned: &Earned, run_levels: &Levels) {
@@ -590,6 +640,41 @@ mod tests {
         roguelite.earn(&Earned::Wand, &Levels::new());
         drop(roguelite);
         assert_eq!(Roguelite::load(path).progress.coins, 7);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn upgrades_can_be_reset() {
+        let dir = test_dir("reset");
+        let path = dir.join("roguelite.ron");
+        let mut roguelite = Roguelite::load(path.clone());
+        assert!(!roguelite.reset(Reset::Everything), "nothing to reset");
+
+        for _ in 0..30 {
+            roguelite.earn(&Earned::Level("a".into()), &Levels::new());
+        }
+        for id in ["mana_max", "mana_max", "cast_speed", "start_gold"] {
+            assert!(roguelite.buy(id), "{id}");
+        }
+        assert_eq!(
+            (roguelite.progress.coins, roguelite.progress.spent()),
+            (90, 60)
+        );
+        let before = roguelite.progress.clone();
+
+        assert!(roguelite.reset(Reset::Upgrades));
+        let progress = &roguelite.progress;
+        assert_eq!((progress.coins, progress.total_earned), (150, 150));
+        assert!(progress.levels.is_empty());
+        assert_eq!(&Roguelite::load(path.clone()).progress, progress);
+        let backup = Roguelite::load(dir.join("roguelite.ron.before_reset"));
+        assert_eq!(backup.progress, before);
+
+        assert!(roguelite.reset(Reset::Everything));
+        assert_eq!(roguelite.progress, Progress::default());
+        assert_eq!(roguelite.take_gain(), None);
+        assert_eq!(Roguelite::load(path).progress, Progress::default());
+        drop(roguelite);
         fs::remove_dir_all(dir).unwrap();
     }
 

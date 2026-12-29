@@ -3,6 +3,7 @@
 -- There are also two optional ways to revive someone who is too far away, both use holy mountains:
 -- - revive_at_checkpoint: dead players come back as soon as a living teammate enters the portal to one.
 -- - revive_in_safe_room: the marker moves to a living teammate who is in one.
+-- The marker also moves to the closest teammate if nobody can get to it, so that it never gets stuck.
 --
 -- The dead player's own game decides when the revive happens, everyone else only gets told the progress.
 
@@ -32,6 +33,15 @@ local JUST_REVIVED_FRAMES = 60
 local SAFE_ROOM_DELAY = 60
 -- The marker doesn't move away from teammates who are at most this far, as they could be on their way to it.
 local KEEP_MARKER_RADIUS = 600
+-- The marker moves once nobody could get back to it for this long, in frames.
+local LOST_DELAY = 120
+-- A teammate who has been this close to the marker for this many frames without getting to it is blocked by something.
+local BLOCKED_RADIUS = 200
+local BLOCKED_FRAMES = 600
+-- The marker only moves to teammates who have ground this close below them, so that it doesn't fall out of their reach.
+local MAX_LANDING_DROP = 40
+-- It doesn't wait longer than this for them to land, in frames.
+local MAX_LANDING_WAIT = 300
 -- Dead players see their own heart for this long before the camera moves to a teammate, in frames.
 local SPECTATE_DELAY = 120
 
@@ -40,6 +50,9 @@ local gui = GuiCreate()
 local progress_frames = 0
 local last_sent_progress = 0
 local death_frame = 0
+local lost_frames = 0
+local blocked_frames = 0
+local landing_wait = 0
 -- peer id -> { id = holy mountain the player is in, since = frame, used_portal = did they get there by themselves }
 local in_holy_mountain = {}
 -- peer id -> frame
@@ -71,19 +84,26 @@ local function can_revive(peer_id, player_data)
         and (player_data.status == nil or player_data.status.is_alive)
 end
 
-local function is_teammate_near(x, y)
+-- Returns peer id, distance and position of the closest living teammate that passes the check.
+local function find_closest_teammate(x, y, check)
+    local closest, closest_distance, closest_x, closest_y = nil, math.huge, nil, nil
     for peer_id, player_data in pairs(ctx.players) do
         if can_revive(peer_id, player_data) then
             local px, py = EntityGetTransform(player_data.entity)
-            if px ~= nil then
-                local dx, dy = px - x, py - y
-                if dx * dx + dy * dy <= REVIVE_RADIUS * REVIVE_RADIUS then
-                    return true
+            if px ~= nil and (check == nil or check(px, py)) then
+                local distance = math.sqrt((px - x) ^ 2 + (py - y) ^ 2)
+                if distance < closest_distance then
+                    closest, closest_distance, closest_x, closest_y = peer_id, distance, px, py
                 end
             end
         end
     end
-    return false
+    return closest, closest_distance, closest_x, closest_y
+end
+
+local function is_teammate_near(x, y)
+    local _, distance = find_closest_teammate(x, y)
+    return distance <= REVIVE_RADIUS
 end
 
 function rpc.set_progress(progress)
@@ -178,27 +198,19 @@ function module.update_checkpoint()
     return x, y
 end
 
--- Can a living teammate get to the marker without waiting for the next holy mountain?
-local function is_marker_reachable(x, y)
+-- Is a living teammate so close to the marker that they could be on their way to it?
+local function is_teammate_coming(x, y)
     local marker_place = tether.get_holy_mountain(x, y)
-    for peer_id, player_data in pairs(ctx.players) do
-        if can_revive(peer_id, player_data) then
-            local px, py = EntityGetTransform(player_data.entity)
-            if px ~= nil then
-                local place = tether.get_holy_mountain(px, py)
-                local dx, dy = px - x, py - y
-                -- There is no way back from a holy mountain, so being close to one from the outside doesn't help.
-                if place ~= nil then
-                    if place == marker_place then
-                        return true
-                    end
-                elseif dx * dx + dy * dy <= KEEP_MARKER_RADIUS * KEEP_MARKER_RADIUS then
-                    return true
-                end
-            end
+    local marker_depth = tether.get_depth(x, y)
+    local closest = find_closest_teammate(x, y, function(px, py)
+        local place = tether.get_holy_mountain(px, py)
+        if place ~= nil then
+            return place == marker_place
         end
-    end
-    return false
+        return tether.get_depth(px, py) <= marker_depth
+            and (px - x) ^ 2 + (py - y) ^ 2 <= KEEP_MARKER_RADIUS * KEEP_MARKER_RADIUS
+    end)
+    return closest ~= nil
 end
 
 rpc.opts_reliable()
@@ -207,25 +219,92 @@ function rpc.move_marker(x, y)
     local marker = ctx.rpc_player_data.entity
     if EntityGetIsAlive(marker) and EntityHasTag(marker, "ew_notplayer") then
         EntitySetTransform(marker, x, y)
+        GamePrint((ctx.rpc_player_data.name or "A teammate") .. "'s heart moved to where it can be reached")
     end
 end
 
--- Has to be called every frame while the local player is dead.
-function module.update_safe_room()
-    if not ctx.proxy_opt.revive_in_safe_room then
+-- Position of a living teammate in a holy mountain, if the marker should be there with them.
+local function find_safe_room(x, y)
+    if ctx.proxy_opt.revive_in_safe_room and not is_teammate_coming(x, y) then
+        return find_teammate_in_holy_mountain(SAFE_ROOM_DELAY, function()
+            return true
+        end)
+    end
+end
+
+-- Position of the closest living teammate, if nobody can get to the marker.
+local function find_teammate_if_stuck(x, y)
+    local closest, distance = find_closest_teammate(x, y)
+    if closest == nil then
         return
     end
-    local x, y = EntityGetTransform(ctx.my_player.entity)
-    if x == nil or is_marker_reachable(x, y) then
-        return
-    end
-    local new_x, new_y = find_teammate_in_holy_mountain(SAFE_ROOM_DELAY, function()
-        return true
+
+    local marker_depth = tether.get_depth(x, y)
+    local can_get_back = find_closest_teammate(x, y, function(px, py)
+        return tether.get_depth(px, py) <= marker_depth
     end)
-    if new_x ~= nil then
-        progress_frames = 0
-        rpc.move_marker(module.find_marker_pos(new_x, new_y))
+    if can_get_back ~= nil then
+        lost_frames = 0
+    else
+        lost_frames = lost_frames + 1
     end
+
+    if distance <= BLOCKED_RADIUS then
+        blocked_frames = blocked_frames + 1
+    end
+
+    if lost_frames < LOST_DELAY and blocked_frames < BLOCKED_FRAMES then
+        return
+    end
+    local marker_place = tether.get_holy_mountain(x, y)
+    local _, _, new_x, new_y = find_closest_teammate(x, y, function(px, py)
+        local place = tether.get_holy_mountain(px, py)
+        return place == nil or place == marker_place or ctx.proxy_opt.revive_in_safe_room
+    end)
+    return new_x, new_y
+end
+
+local function find_ground(x, y)
+    local left, top = math.floor(x), math.floor(y)
+    if DoesWorldExistAt(left - 1, top, left + 1, top + MAX_LANDING_DROP) then
+        local did_hit, _, hit_y = RaytraceSurfacesAndLiquiform(x, y, x, y + MAX_LANDING_DROP)
+        if did_hit then
+            return hit_y
+        end
+    end
+end
+
+-- Has to be called every frame while the local player is dead. Moves the marker to where it can be reached.
+function module.update_marker_place()
+    local x, y = EntityGetTransform(ctx.my_player.entity)
+    if x == nil then
+        return
+    end
+    -- Somebody has reached it. It would lose its progress by moving, for example at the edge of a holy mountain.
+    if is_teammate_near(x, y) then
+        lost_frames = 0
+        blocked_frames = 0
+        landing_wait = 0
+        return
+    end
+    local stuck_x, stuck_y = find_teammate_if_stuck(x, y)
+    local new_x, new_y = find_safe_room(x, y)
+    if new_x == nil then
+        new_x, new_y = stuck_x, stuck_y
+    end
+    if new_x == nil then
+        landing_wait = 0
+        return
+    end
+    local ground_y = find_ground(new_x, new_y)
+    if ground_y ~= nil then
+        new_y = ground_y - MARKER_HEIGHT
+    elseif landing_wait < MAX_LANDING_WAIT then
+        landing_wait = landing_wait + 1
+        return
+    end
+    module.reset_progress()
+    rpc.move_marker(new_x, new_y)
 end
 
 -- Has to be called every frame while the local player is dead.
@@ -246,18 +325,7 @@ function module.update_spectating()
     if x == nil then
         return
     end
-    local closest, closest_distance = nil, math.huge
-    for peer_id, player_data in pairs(ctx.players) do
-        if can_revive(peer_id, player_data) then
-            local px, py = EntityGetTransform(player_data.entity)
-            if px ~= nil then
-                local distance = (px - x) ^ 2 + (py - y) ^ 2
-                if distance < closest_distance then
-                    closest, closest_distance = peer_id, distance
-                end
-            end
-        end
-    end
+    local closest = find_closest_teammate(x, y)
     if closest ~= nil then
         spectate.watch(closest)
     end
@@ -288,9 +356,12 @@ function module.prevent_falling(x, y)
     end)
 end
 
--- Called both on death and on revive, so that progress never carries over to the next death.
+-- Called on death, on revive and when the marker moves, so that nothing carries over to the next place.
 function module.reset_progress()
     progress_frames = 0
+    lost_frames = 0
+    blocked_frames = 0
+    landing_wait = 0
     last_sent_progress = 0
     ctx.my_player.revive_progress = 0
     rpc.reset_progress()
@@ -347,7 +418,12 @@ local function draw_hint()
     end
     local lines = { text }
     if ctx.proxy_opt.revive_in_safe_room then
-        table.insert(lines, "Your heart moves to teammates who are inside a Holy Mountain")
+        table.insert(
+            lines,
+            "Your heart moves to teammates in a Holy Mountain, or to the closest one if nobody can reach it"
+        )
+    else
+        table.insert(lines, "Your heart moves to the closest teammate if nobody can reach it")
     end
     local keys = "',' and '.' to switch players, '/' for your heart"
     if GameGetIsGamepadConnected() then

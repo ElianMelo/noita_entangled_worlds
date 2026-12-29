@@ -127,6 +127,26 @@ function tether.get_holy_mountain(x, y)
     end
 end
 
+-- How many holy mountains are above this position, being inside of one counts as half.
+-- They can only be passed downwards, so players can't get back to places with a smaller number.
+function tether.get_depth(x, y)
+    local depth = 0
+    for _, top in ipairs(normal_hm_list()) do
+        if y >= top + 338 then
+            depth = depth + 1
+        end
+    end
+    local _, main_x = check_parallel_pos(x)
+    -- The way out of the last one is on its right side.
+    if y >= 13312 or (y > 12798 and main_x >= 2726) then
+        depth = depth + 1
+    end
+    if tether.get_holy_mountain(x, y) ~= nil then
+        depth = depth + 0.5
+    end
+    return depth
+end
+
 local function not_in_hm(x, y)
     if np.GetGameModeNr() == 2 then
         local list = normal_hm_list()

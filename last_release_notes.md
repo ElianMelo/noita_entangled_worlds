@@ -1,10 +1,57 @@
-## Noita Entangled Worlds v1.6.808 (custom build)
+## Noita Entangled Worlds v1.6.809 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**Classes (optional, off by default):**
+
+- The host turns on **Classes** in the game settings. At the start of a run everyone picks a class, and is then only offered things made for it. Perks in Holy Mountains are picked for the class too.
+- **Warrior**: fights up close, with 50% more health and 25% less damage taken. See below.
+- **Mage**: gets better wands and two spells with each of them, and 25% more mana in all wands.
+- **Gunner**: gets guns with random elements, skins and slots, can buy attachments with **B**, and reloads 40% faster.
+- **Summoner**: gets staffs that call wolves, Hiisi or flying skulls. They fight for the team and follow their summoner.
+
+**Weapons of warriors:**
+
+- There are eight types, and each one attacks in its own way:
+  - **Broadsword**: two wide swings, then a lunge. Sends enemy shots back.
+  - **Dagger**: very fast stabs, 2.5x damage from behind.
+  - **Spear**: pokes far through everyone in a line, 1.5x damage at the tip.
+  - **Greataxe**: hits everyone around you, and destroys enemy shots.
+  - **War hammer**: hold to wind up, release to smash. Shakes the ground and breaks rock.
+  - **Flail**: hold to spin it around you, release to throw it.
+  - **Boomerang**: flies through enemies, and hits them again on the way back.
+  - **Yoyo**: hold to let it follow the cursor.
+- **Fury**: every attack that hits adds 4% damage, up to 40%. It ends after four seconds without a hit.
+- **Dash**: press **Q** to dash to where you aim, nothing hurts you during it. The key can be changed in the mod settings in Noita.
+- Killing enemies with these weapons heals 3% of max health.
+
+**More elements and skins:**
+
+- **Mage with a gun** has nine more elements: electricity, water, nature, earth, wind, acid, light, void and black hole. Weapons of warriors can have all of them too.
+- There are twelve more skins: desert, jungle, digital camo, carbon fiber, gold, rusted, tiger, lava, galaxy, neon, frozen and dragon scales.
+
+**Boss arenas (optional, off by default):**
+
+- The host turns on **Boss arenas** in the game settings. Every level then has a red gate next to the portal to the Holy Mountain.
+- The fight starts when all living players stand at the gate for three seconds. There are seven bosses, and they are stronger with more players.
+- Beating one gives everyone gold and a new item to choose, and revives those who died. You can also skip the arenas.
+
+**New guns:**
+
+- Hiisi can also drop a **pistol**, an **SMG** and a **revolver**. They shoot faster for less mana, but have to be reloaded.
+- Press **R** to reload. The pistol and the SMG also reload when they are empty, the revolver doesn't. The key can be changed in the mod settings in Noita.
+
+**Other changes:**
+
+- **Upgrade tree**: the host can reset it, either only the upgrades with all coins back, or everything.
+- **Custom potions**: they are much more common now, 40% of random potions. The host can change the chance.
+- **Hearts** in the revive where you died mode don't get stuck anymore: they move to a teammate if nobody can get back to them, or if something blocks the way.
+
+## Added in v1.6.808
 
 **Mage with a gun (optional, off by default):**
 

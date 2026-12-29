@@ -1,0 +1,26 @@
+<!-- Only for the looks. -->
+<Entity>
+    <ParticleEmitterComponent
+        emitted_material_name="spark_white"
+        gravity.y="0"
+        count_min="1"
+        count_max="2"
+        x_pos_offset_min="-2"
+        x_pos_offset_max="2"
+        y_pos_offset_min="-2"
+        y_pos_offset_max="2"
+        x_vel_min="-22"
+        x_vel_max="22"
+        y_vel_min="-22"
+        y_vel_max="22"
+        lifetime_min="0.1"
+        lifetime_max="0.35"
+        is_trail="1"
+        trail_gap="3"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="2"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

@@ -113,7 +113,7 @@ local function load_modules()
 
     ctx.load_system("player_arrows")
     ctx.load_system("player_ping")
-    if ctx.proxy_opt.gun_drops then
+    if ctx.proxy_opt.gun_drops or ctx.proxy_opt.classes then
         ctx.load_system("gun_drops")
     end
     if ctx.proxy_opt.sell_items then
@@ -139,6 +139,12 @@ local function load_modules()
     ctx.load_system("remove_wand_sound")
     if ctx.proxy_opt.randomize_perks then
         ctx.load_system("randomize_perks")
+    end
+    if ctx.proxy_opt.classes then
+        ctx.load_system("classes")
+    end
+    if ctx.proxy_opt.boss_arenas then
+        ctx.load_system("boss_arenas")
     end
     ctx.load_system("streaming_sync")
     if not ctx.proxy_opt.same_loadout then

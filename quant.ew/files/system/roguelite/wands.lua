@@ -7,6 +7,8 @@ local wands = {}
 -- Stays with the wand, even when somebody else picks it up later.
 local MARKER = "ew_roguelite_wand"
 
+local MAX_WANDS = 4
+
 function wands.has_marker(entity, name)
     for _, var in ipairs(EntityGetComponentIncludingDisabled(entity, "VariableStorageComponent") or {}) do
         if ComponentGetValue2(var, "name") == name then
@@ -32,6 +34,26 @@ function wands.get_all(player)
         end
     end
     return found
+end
+
+-- Also tells the player if there isn't any.
+function wands.has_space(player)
+    if #wands.get_all(player) >= MAX_WANDS then
+        GamePrint("You can't carry more wands, drop one first")
+        return false
+    end
+    return true
+end
+
+function wands.give(player, wand)
+    local x, y = EntityGetTransform(player)
+    EntitySetTransform(wand, x, y)
+    local item = EntityGetFirstComponentIncludingDisabled(wand, "ItemComponent")
+    if item ~= nil then
+        ComponentSetValue2(item, "has_been_picked_by_player", true)
+    end
+    GamePickUpInventoryItem(player, wand, false)
+    CrossCall("ew_api_force_send_inventory")
 end
 
 -- Returns false if the wand has been improved before.

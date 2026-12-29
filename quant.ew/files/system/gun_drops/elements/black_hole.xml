@@ -1,0 +1,44 @@
+<!-- Appears where somebody was hit. It only pulls enemies, players and the ground are safe. -->
+<Entity tags="ew_small_black_hole">
+    <LifetimeComponent
+        lifetime="75">
+    </LifetimeComponent>
+
+    <SpriteComponent
+        image_file="data/projectiles_gfx/black_hole.xml"
+        rect_animation="fireball"
+        has_special_scale="1"
+        special_scale_x="0.6"
+        special_scale_y="0.6"
+        emissive="1"
+        additive="1">
+    </SpriteComponent>
+
+    <LuaComponent
+        script_source_file="mods/quant.ew/files/system/gun_drops/elements/black_hole.lua"
+        execute_on_added="1"
+        execute_every_n_frame="1">
+    </LuaComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="plasma_fading_pink"
+        gravity.y="0"
+        count_min="1"
+        count_max="3"
+        x_pos_offset_min="-14"
+        x_pos_offset_max="14"
+        y_pos_offset_min="-14"
+        y_pos_offset_max="14"
+        x_vel_min="-14"
+        x_vel_max="14"
+        y_vel_min="-14"
+        y_vel_max="14"
+        lifetime_min="0.2"
+        lifetime_max="0.8"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="2"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

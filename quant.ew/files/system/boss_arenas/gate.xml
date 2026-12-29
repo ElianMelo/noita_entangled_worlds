@@ -1,0 +1,47 @@
+<!-- Entrance of an arena. boss_arenas.lua creates it next to portals and does everything else. -->
+<Entity tags="ew_arena_gate">
+    <SpriteComponent
+        image_file="data/buildings_gfx/teleport_center.xml"
+        offset_x="0"
+        offset_y="0"
+        additive="1"
+        z_index="1">
+    </SpriteComponent>
+
+    <LightComponent
+        _enabled="1"
+        radius="140"
+        fade_out_time="1.5"
+        r="255"
+        g="70"
+        b="50">
+    </LightComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_red"
+        gravity.y="0"
+        lifetime_min="3"
+        lifetime_max="4"
+        x_vel_min="0"
+        x_vel_max="0"
+        y_vel_min="0"
+        y_vel_max="0"
+        count_min="90"
+        count_max="90"
+        render_on_grid="1"
+        fade_based_on_lifetime="0"
+        area_circle_radius.min="14"
+        area_circle_radius.max="14"
+        cosmetic_force_create="1"
+        collide_with_grid="0"
+        airflow_force="0.051"
+        airflow_time="1.01"
+        airflow_scale="0.03"
+        emission_interval_min_frames="12"
+        emission_interval_max_frames="12"
+        emit_cosmetic_particles="1"
+        velocity_always_away_from_center="11"
+        render_back="1"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

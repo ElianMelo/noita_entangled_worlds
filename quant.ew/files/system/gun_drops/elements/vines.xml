@@ -1,0 +1,37 @@
+<!-- On enemies that were hit by nature. -->
+<Entity>
+    <InheritTransformComponent>
+    </InheritTransformComponent>
+
+    <LifetimeComponent
+        lifetime="150">
+    </LifetimeComponent>
+
+    <LuaComponent
+        script_source_file="mods/quant.ew/files/system/gun_drops/elements/vines.lua"
+        execute_on_added="0"
+        execute_every_n_frame="1">
+    </LuaComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_green_bright"
+        gravity.y="0"
+        count_min="1"
+        count_max="2"
+        x_pos_offset_min="-5"
+        x_pos_offset_max="5"
+        y_pos_offset_min="-5"
+        y_pos_offset_max="5"
+        x_vel_min="-6"
+        x_vel_max="6"
+        y_vel_min="-6"
+        y_vel_max="6"
+        lifetime_min="0.3"
+        lifetime_max="0.8"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="8"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

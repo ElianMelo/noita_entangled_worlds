@@ -1,0 +1,27 @@
+<Entity>
+    <LifetimeComponent
+        lifetime="3">
+    </LifetimeComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_green_bright"
+        gravity.y="-60"
+        count_min="4"
+        count_max="7"
+        x_pos_offset_min="-5"
+        x_pos_offset_max="5"
+        y_pos_offset_min="-5"
+        y_pos_offset_max="5"
+        x_vel_min="-14"
+        x_vel_max="14"
+        y_vel_min="-14"
+        y_vel_max="14"
+        lifetime_min="0.3"
+        lifetime_max="0.7"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="1"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

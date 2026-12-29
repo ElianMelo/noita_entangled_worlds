@@ -1,0 +1,10 @@
+<!-- Shorter than the one of the game. -->
+<Entity>
+    <InheritTransformComponent>
+    </InheritTransformComponent>
+
+    <GameEffectComponent
+        effect="BLINDNESS"
+        frames="240">
+    </GameEffectComponent>
+</Entity>

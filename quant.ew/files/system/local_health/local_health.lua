@@ -658,7 +658,7 @@ function module.on_world_update()
         and EntityHasTag(ctx.my_player.entity, "ew_notplayer")
     then
         revive_on_spot.update_spectating()
-        revive_on_spot.update_safe_room()
+        revive_on_spot.update_marker_place()
         local checkpoint_x, checkpoint_y = revive_on_spot.update_checkpoint()
         if checkpoint_x ~= nil then
             rpc.revive_message("at the Holy Mountain")
@@ -815,6 +815,24 @@ function rpc.revive_message(where)
     GamePrint(full_msg)
 end
 
+-- Revives the local player at this position, however they are waiting for it. Returns false if they aren't dead.
+local function revive_at(x, y)
+    if not GameHasFlagRun("ew_flag_notplayer_active") or ctx.proxy_opt.perma_death then
+        return false
+    end
+    if ctx.proxy_opt.revive_on_spot and EntityHasTag(ctx.my_player.entity, "ew_notplayer") then
+        rpc.revive_message()
+        revive_in_revive_on_spot_mode(x, y)
+    elseif ctx.proxy_opt.no_notplayer then
+        rpc.revive_message()
+        revive_from_no_notplayer(x, y)
+    else
+        EntitySetTransform(ctx.my_player.entity, x, y)
+        ctx.cap.health.on_poly_death()
+    end
+    return true
+end
+
 -- Provides health capability
 ctx.cap.health = {
     --health = module.health,
@@ -822,6 +840,7 @@ ctx.cap.health = {
     --set_health = module.set_health,
     --set_max_health = module.set_max_health,
     --inflict_damage = module.inflict_damage,
+    revive_at = revive_at,
     do_game_over = function(message)
         rpc.trigger_game_over(message)
     end,

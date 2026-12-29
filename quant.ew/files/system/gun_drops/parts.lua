@@ -8,6 +8,7 @@
 --   spread: degrees
 --   crit: chance of a critical hit in percent
 --   bullets: how many times more bullets are fired, 1 is twice as many
+--   rounds: percent of what the magazine holds, only for guns that have one (see magazines.lua)
 
 local dir = "mods/quant.ew/files/system/gun_drops/"
 
@@ -19,6 +20,8 @@ parts.POINTS = 100
 -- Effects of what has been drawn for the current shot, only used while a gun shoots.
 parts.fitted = {}
 
+-- `magazine` is for guns that have to be reloaded: how many rounds it has, how many frames it takes, and if it's only
+-- done when the player asks for it.
 parts.SHOTS = {
     {
         id = "EW_GUN_RIFLE",
@@ -50,60 +53,42 @@ parts.SHOTS = {
         spread = 0,
         damage = 1,
     },
+    {
+        id = "EW_GUN_PISTOL",
+        name = "Pistol shot",
+        icon = "light_bullet",
+        mana = 5,
+        projectile = "pistol_bullet",
+        count = 1,
+        spread = 1,
+        damage = 0.24,
+        magazine = { rounds = 12, reload = 55 },
+    },
+    {
+        id = "EW_GUN_SMG",
+        name = "SMG shot",
+        icon = "smg_bullet",
+        mana = 3,
+        projectile = "smg_bullet",
+        count = 1,
+        spread = 5,
+        damage = 0.11,
+        magazine = { rounds = 32, reload = 85 },
+    },
+    {
+        id = "EW_GUN_REVOLVER",
+        name = "Revolver shot",
+        icon = "heavy_bullet",
+        mana = 14,
+        projectile = "revolver_bullet",
+        count = 1,
+        spread = 0,
+        damage = 0.9,
+        magazine = { rounds = 6, reload = 100, manual = true },
+    },
 }
 
--- `on_shot` gets the state of the shot, it's the same as `c` in gun_actions.lua.
-parts.ELEMENTS = {
-    {
-        id = "EW_GUN_POISON",
-        name = "Poison rounds",
-        description = "Poisons whoever is hit",
-        gun_name = "Toxic",
-        icon = "poison_trail",
-        effects = { mana = 20 },
-        on_shot = function(shot)
-            shot.game_effect_entities = shot.game_effect_entities .. "data/entities/misc/effect_apply_poison.xml,"
-            shot.extra_entities = shot.extra_entities .. "data/entities/particles/tinyspark_green.xml,"
-        end,
-    },
-    {
-        id = "EW_GUN_FIRE",
-        name = "Fire rounds",
-        description = "Sets whoever is hit on fire",
-        gun_name = "Incendiary",
-        icon = "burn_trail",
-        effects = { mana = 20 },
-        on_shot = function(shot)
-            shot.game_effect_entities = shot.game_effect_entities .. "data/entities/misc/effect_apply_on_fire.xml,"
-            shot.extra_entities = shot.extra_entities .. dir .. "fire_trail.xml,"
-        end,
-    },
-    {
-        id = "EW_GUN_ICE",
-        name = "Ice rounds",
-        description = "Freezes whoever is hit",
-        gun_name = "Frost",
-        icon = "freeze",
-        effects = { mana = 30 },
-        on_shot = function(shot)
-            shot.damage_ice_add = shot.damage_ice_add + 0.1
-            shot.game_effect_entities = shot.game_effect_entities .. "data/entities/misc/effect_frozen.xml,"
-            shot.extra_entities = shot.extra_entities .. "data/entities/particles/freeze_charge.xml,"
-        end,
-    },
-    {
-        id = "EW_GUN_EXPLOSIVE",
-        name = "Explosive rounds",
-        description = "Bullets explode when they hit something",
-        gun_name = "Explosive",
-        icon = "explosive_projectile",
-        effects = { mana = 50, delay = 20 },
-        on_shot = function(shot)
-            shot.explosion_radius = shot.explosion_radius + 8
-            shot.damage_explosion_add = shot.damage_explosion_add + 0.1
-        end,
-    },
-}
+parts.ELEMENTS = dofile_once(dir .. "elements.lua")
 
 parts.CATEGORIES = {
     { id = "optic", name = "Optics" },
@@ -173,9 +158,15 @@ parts.ATTACHMENTS = {
             name = "Extended magazine",
             points = 25,
             price = 160,
-            effects = { mana = -20, delay = 5 },
+            effects = { mana = -20, delay = 5, rounds = 50 },
         },
-        { id = "DRUM_MAGAZINE", name = "Drum magazine", points = 40, price = 280, effects = { mana = -40, delay = 15 } },
+        {
+            id = "DRUM_MAGAZINE",
+            name = "Drum magazine",
+            points = 40,
+            price = 280,
+            effects = { mana = -40, delay = 15, rounds = 100 },
+        },
         {
             id = "TUNGSTEN_ROUNDS",
             name = "Tungsten-core rounds",
@@ -228,6 +219,7 @@ end
 -- Most important first, that's how they are shown.
 local TEXTS = {
     { "bullets", "2x bullets" },
+    { "rounds", "%+d%% rounds" },
     { "damage", "%+d%% damage" },
     { "crit", "%+d%% crit chance" },
     { "delay", "fires %d%% slower", "fires %d%% faster" },
@@ -236,11 +228,12 @@ local TEXTS = {
     { "spread", "%+d deg spread" },
 }
 
-function parts.describe(part)
+-- `has_magazine` is false for guns that don't use up rounds, and nil if it's not about a gun.
+function parts.describe(part, has_magazine)
     local texts = {}
     for _, text in ipairs(TEXTS) do
         local value = part.effects[text[1]]
-        if value ~= nil then
+        if value ~= nil and (text[1] ~= "rounds" or has_magazine ~= false) then
             if text[3] ~= nil then
                 table.insert(texts, string.format(value > 0 and text[2] or text[3], math.abs(value)))
             else
@@ -262,8 +255,16 @@ local function find(list, id)
     end
 end
 
+function parts.get_shot(action_id)
+    return find(parts.SHOTS, action_id)
+end
+
+function parts.get_element(action_id)
+    return find(parts.ELEMENTS, action_id)
+end
+
 function parts.is_shot(action_id)
-    return find(parts.SHOTS, action_id) ~= nil
+    return parts.get_shot(action_id) ~= nil
 end
 
 function parts.get_attachment(action_id)
