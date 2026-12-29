@@ -38,6 +38,7 @@ pub struct GameSettings {
     pub custom_potions: Option<bool>,
     pub gun_drops: Option<bool>,
     pub gun_drop_chance: Option<u32>,
+    pub mage_with_a_gun: Option<bool>,
     pub nice_terraforming: Option<bool>,
     pub same_loadout: Option<bool>,
     pub disable_kummitus: Option<bool>,
@@ -86,6 +87,7 @@ pub struct DefaultSettings {
     pub custom_potions: bool,
     pub gun_drops: bool,
     pub gun_drop_chance: u32,
+    pub mage_with_a_gun: bool,
     pub nice_terraforming: bool,
     pub same_loadout: bool,
     pub duplicate: bool,
@@ -134,6 +136,7 @@ impl Default for DefaultSettings {
             custom_potions: false,
             gun_drops: true,
             gun_drop_chance: 30,
+            mage_with_a_gun: false,
             nice_terraforming: true,
             same_loadout: false,
             duplicate: false,
@@ -681,6 +684,14 @@ impl GameSettings {
                             game_settings.gun_drop_chance = Some(temp)
                         }
                     });
+                    let mut temp = game_settings.mage_with_a_gun.unwrap_or(def.mage_with_a_gun);
+                    if ui
+                        .checkbox(&mut temp, tr("mage_with_a_gun"))
+                        .on_hover_text(tr("mage_with_a_gun_desc"))
+                        .changed()
+                    {
+                        game_settings.mage_with_a_gun = Some(temp)
+                    }
                 }
             }
             {
@@ -876,6 +887,16 @@ mod test {
         assert_eq!(settings.gun_drops, Some(false));
         let texts = show(&ctx, &mut settings, Vec::new());
         assert!(!texts.iter().any(|(t, _)| *t == tr("gun_drop_chance")));
+        assert!(!texts.iter().any(|(t, _)| *t == tr("mage_with_a_gun")));
+    }
+
+    #[test]
+    fn mage_with_a_gun_is_off_until_it_is_turned_on() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+        assert!(!DefaultSettings::default().mage_with_a_gun);
+        click(&ctx, &mut settings, &tr("mage_with_a_gun"));
+        assert_eq!(settings.mage_with_a_gun, Some(true));
     }
 
     #[test]
@@ -947,6 +968,7 @@ mod test {
             custom_potions: Some(true),
             gun_drops: Some(false),
             gun_drop_chance: Some(80),
+            mage_with_a_gun: Some(true),
             roguelite: Some(true),
             roguelite_levels: [("mana_max".to_string(), 1)].into(),
             ..Default::default()

@@ -67,6 +67,15 @@ local function get_spell_price(action_id)
         for _, action in ipairs(actions or {}) do
             spell_prices[action.id] = action.price
         end
+        if ctx.proxy_opt.mage_with_a_gun then
+            -- The list above can be older than attachments of guns.
+            local parts = dofile_once("mods/quant.ew/files/system/gun_drops/parts.lua")
+            for _, attachments in pairs(parts.ATTACHMENTS) do
+                for _, attachment in ipairs(attachments) do
+                    spell_prices[attachment.id] = attachment.price
+                end
+            end
+        end
     end
     return spell_prices[action_id] or 0
 end

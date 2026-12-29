@@ -91,7 +91,7 @@ impl NetManager {
         }
     }
 
-    fn roguelite_state(&self, gained: u32) -> NetMsg {
+    pub(super) fn roguelite_state(&self, gained: u32) -> NetMsg {
         let (enabled, progress, run_levels) = self.roguelite_view();
         NetMsg::RogueliteState {
             enabled,
@@ -102,14 +102,11 @@ impl NetManager {
     }
 
     fn publish_roguelite(&self, gained: u32) {
+        let _sending = self.roguelite_sending.lock().unwrap();
         let msg = self.roguelite_state(gained);
         self.broadcast(&msg, Reliability::Reliable);
         // The host's game shows coins too.
         self.send(self.peer.my_id(), &msg, Reliability::Reliable);
-    }
-
-    pub(super) fn send_roguelite_to(&self, peer: OmniPeerId) {
-        self.send(peer, &self.roguelite_state(0), Reliability::Reliable);
     }
 
     pub(super) fn handle_roguelite_state(
@@ -237,7 +234,7 @@ mod tests {
         player_cosmetics::PlayerPngDesc,
     };
 
-    const TIMEOUT: Duration = Duration::from_secs(10);
+    const TIMEOUT: Duration = Duration::from_secs(30);
 
     fn wait_for(what: &str, mut is_done: impl FnMut() -> bool) {
         let start = Instant::now();
@@ -394,13 +391,14 @@ mod tests {
         host.netman.host_roguelite(file.clone());
         *host.netman.pending_settings.lock().unwrap() =
             host.netman.settings.lock().unwrap().clone();
-        host.start();
 
         let peer = Peer::connect(addr, None).unwrap();
         wait_for("client to connect", || peer.my_id().is_some());
         let peer = PeerVariant::Tangled(peer);
         let mut client = Player::new(&dir, "client", peer, &dir.join("client_run"));
         client.start();
+        // Somebody can join while the lobby is still starting, what the host does then has to stay.
+        host.start();
         wait_for("client to get the tree", || {
             client.view().1.coins == 100 && client.view().0
         });

@@ -131,6 +131,15 @@ local function build_settings()
                     scope = MOD_SETTING_SCOPE_RUNTIME,
                 },
                 {
+                    id = "rebind_gunsmith",
+                    ui_name = "Gun attachments button",
+                    ui_description = "press to buy attachments for the gun in your hand, if the lobby allows it",
+                    value_default = "5",
+                    ui_fn = ui_get_input,
+                    is_waiting_for_input = false,
+                    scope = MOD_SETTING_SCOPE_RUNTIME,
+                },
+                {
                     id = "rebind_lspectate",
                     ui_name = "spectate left Button",
                     ui_description = "left",

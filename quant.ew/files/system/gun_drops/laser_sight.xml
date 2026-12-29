@@ -1,0 +1,36 @@
+<!-- Shows a line in front of the gun while it's held. -->
+<Entity>
+    <Base file="data/entities/base_custom_card.xml">
+        <SpriteComponent
+            image_file="mods/quant.ew/files/system/gun_drops/icons/laser_sight.png">
+        </SpriteComponent>
+
+        <ItemActionComponent
+            _tags="enabled_in_world"
+            action_id="EW_GUN_LASER_SIGHT">
+        </ItemActionComponent>
+    </Base>
+
+    <InheritTransformComponent
+        _tags="enabled_in_world,enabled_in_hand">
+        <Transform
+            position.x="14"
+            position.y="0">
+        </Transform>
+    </InheritTransformComponent>
+
+    <Entity>
+        <InheritTransformComponent
+            _tags="enabled_in_hand">
+        </InheritTransformComponent>
+
+        <SpriteComponent
+            _tags="enabled_in_hand"
+            alpha="0.45"
+            image_file="mods/quant.ew/files/system/gun_drops/laser_line.xml"
+            emissive="1"
+            additive="1"
+            z_index="-1">
+        </SpriteComponent>
+    </Entity>
+</Entity>

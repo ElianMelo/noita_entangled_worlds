@@ -626,8 +626,10 @@ mod tests {
         for _ in 0..5 {
             roguelite.earn(&kill(75), &Levels::new());
         }
+        // Not with real time in between, the computer that runs this can be slow.
+        roguelite.last_publish = Some(Instant::now() + Duration::from_secs(60));
         assert_eq!(roguelite.take_gain(), None);
-        std::thread::sleep(Duration::from_millis(120));
+        roguelite.last_publish = Some(Instant::now() - Duration::from_millis(100));
         assert_eq!(roguelite.take_gain(), Some(10));
         assert_eq!(roguelite.take_gain(), None);
     }

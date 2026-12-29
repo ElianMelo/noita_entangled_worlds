@@ -1,0 +1,29 @@
+<!-- Fire behind bullets of fire rounds. There is less of it than in data/entities/misc/burn.xml, as guns shoot faster. -->
+<Entity>
+    <ParticleEmitterComponent
+        emitted_material_name="fire"
+        custom_style="FIRE"
+        count_min="1"
+        count_max="1"
+        offset.x="-1"
+        offset.y="0"
+        x_pos_offset_min="0"
+        y_pos_offset_min="0"
+        x_pos_offset_max="0"
+        y_pos_offset_max="0"
+        is_trail="1"
+        trail_gap="6.0"
+        x_vel_min="-5"
+        x_vel_max="5"
+        y_vel_min="-10"
+        y_vel_max="10"
+        lifetime_min="0.6"
+        lifetime_max="1.4"
+        create_real_particles="1"
+        emit_cosmetic_particles="0"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="1"
+        delay_frames="2"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

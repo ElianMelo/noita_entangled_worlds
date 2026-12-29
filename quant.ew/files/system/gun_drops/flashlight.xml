@@ -1,0 +1,76 @@
+<!-- Lights up a cone in front of the gun while it's held. -->
+<Entity>
+    <Base file="data/entities/base_custom_card.xml">
+        <SpriteComponent
+            image_file="mods/quant.ew/files/system/gun_drops/icons/flashlight.png">
+        </SpriteComponent>
+
+        <ItemActionComponent
+            _tags="enabled_in_world"
+            action_id="EW_GUN_FLASHLIGHT">
+        </ItemActionComponent>
+    </Base>
+
+    <InheritTransformComponent
+        _tags="enabled_in_world,enabled_in_hand">
+        <Transform
+            position.x="14"
+            position.y="0">
+        </Transform>
+    </InheritTransformComponent>
+
+    <LightComponent
+        _tags="enabled_in_hand"
+        radius="30"
+        r="255"
+        g="240"
+        b="205">
+    </LightComponent>
+
+    <Entity>
+        <InheritTransformComponent
+            _tags="enabled_in_hand">
+            <Transform
+                position.x="40"
+                position.y="0">
+            </Transform>
+        </InheritTransformComponent>
+
+        <LightComponent
+            _tags="enabled_in_hand"
+            radius="70"
+            r="255"
+            g="240"
+            b="205">
+        </LightComponent>
+    </Entity>
+
+    <Entity>
+        <InheritTransformComponent
+            _tags="enabled_in_hand">
+            <Transform
+                position.x="95"
+                position.y="0">
+            </Transform>
+        </InheritTransformComponent>
+
+        <LightComponent
+            _tags="enabled_in_hand"
+            radius="130"
+            r="255"
+            g="240"
+            b="205">
+        </LightComponent>
+
+        <SpriteComponent
+            _tags="enabled_in_hand"
+            alpha="0.8"
+            image_file="data/particles/torch_fog_of_war_hole.xml"
+            smooth_filtering="1"
+            fog_of_war_hole="1"
+            has_special_scale="1"
+            special_scale_x="4"
+            special_scale_y="4">
+        </SpriteComponent>
+    </Entity>
+</Entity>

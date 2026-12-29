@@ -253,6 +253,9 @@ pub struct NetManager {
     pub(crate) roguelite: Mutex<Roguelite>,
     /// Somebody has started the game, so upgrades of this run can't change anymore. Only the host knows it.
     pub(crate) roguelite_run_started: AtomicBool,
+    /// Held while the tree is read and sent, so that an older state is never the last one others get.
+    /// Has to be locked before the settings.
+    roguelite_sending: Mutex<()>,
 }
 
 impl NetManager {
@@ -297,6 +300,7 @@ impl NetManager {
             colors: Default::default(),
             roguelite: Default::default(),
             roguelite_run_started: AtomicBool::new(false),
+            roguelite_sending: Mutex::new(()),
         }
         .into()
     }
@@ -694,6 +698,7 @@ impl NetManager {
                 info!("Peer connected {id}");
                 if self.peer.my_id() == self.peer.host_id() {
                     info!("Sending start game message");
+                    let _sending = self.roguelite_sending.lock().unwrap();
                     self.send(
                         id,
                         &NetMsg::StartGame {
@@ -702,7 +707,7 @@ impl NetManager {
                         },
                         Reliability::Reliable,
                     );
-                    self.send_roguelite_to(id);
+                    self.send(id, &self.roguelite_state(0), Reliability::Reliable);
                 }
                 if id != self.peer.my_id() {
                     // Create temporary appearance files for new player.
@@ -844,8 +849,12 @@ impl NetManager {
                 state.try_ms_write(&ws_encode_proxy("end_run", self.peer.my_id().to_string()))
             }
             NetMsg::StartGame { settings, init } => {
-                *self.settings.lock().unwrap() = settings;
-                info!("Settings updated");
+                // The host gets this too when the lobby starts. It's a copy of its own settings, which could have been
+                // changed since then.
+                if !self.is_host() {
+                    *self.settings.lock().unwrap() = settings;
+                    info!("Settings updated");
+                }
                 self.accept_local.store(true, Ordering::SeqCst);
                 state.world.reset();
                 state.des.reset();
@@ -1060,6 +1069,11 @@ impl NetManager {
         state.try_ws_write_option(
             "gun_drop_chance",
             settings.gun_drop_chance.unwrap_or(def.gun_drop_chance),
+        );
+        state.try_ws_write_option(
+            "mage_with_a_gun",
+            settings.mage_with_a_gun.unwrap_or(def.mage_with_a_gun)
+                && settings.gun_drops.unwrap_or(def.gun_drops),
         );
         state.try_ws_write_option("sell_items", settings.sell_items.unwrap_or(def.sell_items));
         state.try_ws_write_option(
@@ -1375,6 +1389,7 @@ impl NetManager {
     }
 
     fn resend_game_settings(&self) {
+        let _sending = self.roguelite_sending.lock().unwrap();
         let settings = self.settings.lock().unwrap().clone();
         self.broadcast(
             &NetMsg::StartGame {

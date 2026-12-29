@@ -1,10 +1,24 @@
-## Noita Entangled Worlds v1.6.807 (custom build)
+## Noita Entangled Worlds v1.6.808 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**Mage with a gun (optional, off by default):**
+
+- The host turns on **Mage with a gun** in the game settings, under "Enemies with guns can drop them". It changes the guns that enemies drop.
+- **Elements**: every gun has either regular, poison, fire, ice or explosive shots.
+- **Slots**: guns have 3 to 8 slots. One is for the element, one for the shot, and the others are for attachments or your own spells.
+- **Attachments**: press **B** with a gun in your hand to buy them with gold. There are 28 in six groups: optics, muzzle, barrel, underbarrel, magazine and ammo, and receiver. A gun can have one of each group, and up to 100 points in total. Removing one returns half of its price. The key can be changed in the mod settings in Noita.
+- **Skins**: standard, camo, winter, metallic, painted or engraved.
+
+**Fixes:**
+
+- Upgrade tree: players who join while the lobby is starting always get the current tree and settings of the host.
+
+## Added in v1.6.807
 
 **Dropping gold for teammates, in all modes:**
 
