@@ -88,6 +88,20 @@ patch_perk_2("LEGGY_FEET", function(entity_perk_item, entity_who_picked, item_na
     orig_fn(entity_perk_item, entity_who_picked, item_name, pickup_count)
 end)
 
+-- By how much they change max health. It's saved, so that core/perk_removal.lua can take exactly that back.
+for _, perk_id in ipairs({ "EXTRA_HP", "GLASS_CANNON" }) do
+    patch_perk_2(perk_id, function(entity_perk_item, entity_who_picked, item_name, pickup_count, orig_fn)
+        local damage_model = EntityHasTag(entity_who_picked, "player_unit")
+            and EntityGetFirstComponentIncludingDisabled(entity_who_picked, "DamageModelComponent")
+        local old_max_hp = damage_model and ComponentGetValue2(damage_model, "max_hp")
+        orig_fn(entity_perk_item, entity_who_picked, item_name, pickup_count)
+        if damage_model then
+            local change = ComponentGetValue2(damage_model, "max_hp") - old_max_hp
+            GlobalsSetValue("ew_max_hp_change_" .. perk_id .. "_" .. pickup_count, tostring(change))
+        end
+    end)
+end
+
 local function string_split(s, splitter)
     local words = {}
     if s == nil or splitter == nil or s == "" then

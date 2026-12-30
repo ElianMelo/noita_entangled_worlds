@@ -37,10 +37,16 @@ The folder is inside the Noita install. `../mods/quant.ew` and `../noita_proxy` 
 | Boss arenas next to the portals | `boss_arenas` | `boss_arenas`, off by default |
 | Dropping gold for teammates (press H) | `drop_gold` | `drop_gold`, always off when gold is shared |
 | Jumpscare and heal potions | `custom_potions` | `custom_potions`, off by default, `custom_potion_chance` |
-| Discarding perks (button in the open inventory) | `core/perk_removal.lua`, `roguelite/perk_discard.lua` | `roguelite` |
+| Dropping perks: hover over a perk icon | `core/perk_removal.lua`, `perk_drop` | none, always on |
 | Upgrade tree, kept between runs | `roguelite` in the mod, `roguelite.rs`, `roguelite/` and `net/roguelite_sync.rs` in the proxy | `roguelite` |
 
 In the revive where you died mode, max health is never lost. The user asked for that. Hearts never move and dead players are never teleported to teammates, the user asked for that too, as it caused stuck hearts. Whoever isn't revived in time comes back at their own safe point: where they first stood in the last holy mountain, or the start of the world. `settle` has to follow every revive, dead players can watch somebody far away and the world around their heart isn't loaded then. Nobody can come back unless somebody else is alive and connected, the run ends then like in the original, the user asked for that. `is_anyone_alive` in `local_health` decides it, use it for every new way to revive.
+
+# The ending
+
+It ends with a fight between the players, the last one alive wins. That comes from the original project (`ending`, `end_fight`). `revive_for_ending` in `local_health` brings everyone who is dead into it, and nobody may come back once `ending_game_completed` is set, or the fight never ends. Check that for every new way to revive.
+
+In a game with v1.6.813, a player with full health was deleted during that fight. What did it isn't known, but some things in the game do that, whatever the health is (`convert_entities` in `MagicConvertMaterialComponent`, like the touch spells). The player had no body then, and the others still counted them as alive, so the fight never ended. `replace_lost_body` in `local_health` makes the body again from a copy that is up to 5 seconds old, and it dies normally.
 
 # Adding a lobby setting
 
@@ -112,13 +118,19 @@ Every game moves all horses by itself, only hiding one is sent. `scripts/make_pe
 
 Only the host saves it, in `roguelite.ron` next to the proxy settings. Resetting it keeps the old file as `roguelite.ron.before_reset`. The upgrades of a run are fixed when somebody starts the game, what is bought later works in the next run. The first upgrade (`wand_offer`) has no price, everybody has it when the tree is on. Everyone in the lobby sees the host's tree while it's on, only the host buys.
 
-`start_perk` lets every player pick 1 of 3 perks (`perk_offer.lua`), menus are shown one after another. `core/perk_removal.lua` takes back exactly one perk. It doesn't use `func_remove` of the game, that would also reset what classes and upgrades changed. Perks that aren't in its `UNDO` list can't be discarded.
+`start_perk` lets every player pick 1 of 3 perks (`perk_offer.lua`), menus are shown one after another.
 
 To add an upgrade: add it to `NODES` in `roguelite.rs`, draw its icon in `roguelite/icons.rs`, and add `tree_<id>`, `tree_<id>_desc` and `tree_<id>_effect` to both `main.ftl` files. Lua reads its value as `ctx.proxy_opt.roguelite_<id>`, nothing is sent when it wasn't bought. Don't rename ids, they are in the save file.
+
+# Dropping perks
+
+`perk_drop` draws the perk icons of the player instead of the game. Hovering over one shows a button that drops it at once, without asking. Every perk can be dropped, from anywhere, the user asked for that, so it isn't part of the upgrade tree and has no setting.
+
+`core/perk_removal.lua` takes back exactly one perk. It doesn't use `func_remove` of the game, that would also reset what classes and upgrades changed, so every perk of the game needs an entry in `UNDO`. Max health from perks is taken back, what perks did to wands or put on the ground stays. Perks for the whole team are only dropped for the player, `get_dropped` stops the team from giving them back.
 
 # Working here
 
 - More than one chat can work in this folder. Run `git status` and `git log` before editing or committing, and commit only your own files.
 - The repository is public. Commit with the GitHub no-reply address, not the real email from the git config.
 - Run `cargo fmt` and `cargo test --lib` in `noita_proxy` after changing it. Clippy reports `large_enum_variant` in `src/app.rs`, that comes from the original project.
-- The new features passed simulated tests, but as of v1.6.813 only parts of them have been confirmed in a real game.
+- The new features passed simulated tests, but as of v1.6.814 only parts of them have been confirmed in a real game.

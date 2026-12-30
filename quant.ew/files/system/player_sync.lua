@@ -147,7 +147,9 @@ function rpc.check_gamemode(gamemode, seed, world_num, has_won)
         GamePrint("your num: " .. ctx.proxy_opt.world_num)
         GamePrint("world sync stops from this")
     end
-    if has_won and not GameHasFlagRun("ending_game_completed") then
+    -- Not while the ending is about to start here too, the fight would begin before it.
+    local is_starting = GameGetFrameNum() < (ctx.ending_starts_until or 0)
+    if has_won and not is_starting and not GameHasFlagRun("ending_game_completed") then
         GameAddFlagRun("ending_game_completed")
         GameAddFlagRun("ew_fight_started")
     end

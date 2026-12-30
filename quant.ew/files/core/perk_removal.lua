@@ -1,8 +1,9 @@
 -- Takes one perk away from a player again. The game itself can only remove all perks at once, and it resets things to
 -- default values then, so everything that classes, upgrades and other perks did to them would be lost too.
 --
--- What is here is the opposite of the functions in data/scripts/perks/perk_list.lua. Perks that aren't in UNDO can't be
--- removed: some give something only once, like health or better wands, others belong to the whole team.
+-- What is here is the opposite of the functions in data/scripts/perks/perk_list.lua. Every perk can be removed, the user
+-- asked for that. What some gave only once stays: better wands, items and other perks. Perks of the whole team are only
+-- removed for this player, teammates keep theirs.
 
 local perk_removal = {}
 
@@ -11,6 +12,7 @@ local SCRIPTS = "data/scripts/perks/"
 
 local SCRIPT_FIELDS = { "script_source_file", "script_damage_received", "script_wand_fired" }
 local SPEED = { "run_velocity", "velocity_min_x", "velocity_max_x" }
+local DROPPED = "ew_dropped_perk_"
 
 -- Values of players without perks.
 local GRAVITY, MAX_GRAVITY = 350, 588
@@ -22,6 +24,9 @@ local SWIMMING = {
     swim_extra_horizontal_drag = { 0.9, 1.2, 1.01 },
 }
 local ICE = ",data/entities/misc/crack_ice.xml"
+-- Max health of players that the game gives back to whoever loses Glass Cannon, and the least that can be left.
+local USUAL_MAX_HP = 4
+local MIN_MAX_HP = 0.4
 
 local BLOOD = {
     BLEED_SLIME = { "slime", "purple" },
@@ -120,11 +125,28 @@ local function remove_effect(entity, effect)
     end
 end
 
-local function remove_icon(entity, name)
+-- Returns lists of the icons that the game shows for perks: { child, component, name }.
+function perk_removal.get_icons(entity)
+    local icons = {}
     for _, child in ipairs(EntityGetAllChildren(entity) or {}) do
-        local icon = get_component(child, "UIIconComponent")
-        if icon ~= nil and EntityHasTag(child, "perk_entity") and ComponentGetValue2(icon, "name") == name then
-            EntityKill(child)
+        local component = get_component(child, "UIIconComponent")
+        if component ~= nil then
+            local name = ComponentGetValue2(component, "name")
+            -- Other icons don't have the tag, but neither does this perk.
+            if EntityHasTag(child, "perk_entity") or name == "$perk_respawn" then
+                table.insert(icons, { child = child, component = component, name = name })
+            end
+        end
+    end
+    return icons
+end
+
+local function remove_icon(entity, name)
+    for _, icon in ipairs(perk_removal.get_icons(entity)) do
+        if icon.name == name then
+            -- It's only killed at the end of the frame, and there can be more to remove until then.
+            EntityRemoveFromParent(icon.child)
+            EntityKill(icon.child)
             return
         end
     end
@@ -266,6 +288,106 @@ local function change_halo(amount)
     end
 end
 
+local function change_world_state(field, change)
+    local world_state = get_world_state()
+    if world_state ~= nil then
+        ComponentSetValue2(world_state, field, change(ComponentGetValue2(world_state, field)))
+    end
+end
+
+local function undo_world_state(field)
+    return function()
+        change_world_state(field, function()
+            return false
+        end)
+    end
+end
+
+-- How enemies get along with each other and with players.
+local function undo_relations(amount, halo)
+    return function(entity)
+        change_world_state("global_genome_relations_modifier", function(value)
+            return value - amount
+        end)
+        add_halo_level(entity, halo)
+    end
+end
+
+local function undo_unlimited_spells(entity)
+    undo_world_state("perk_infinite_spells")()
+    -- The game does the same: spells get their limited uses back.
+    GameRegenItemActionsInPlayer(entity)
+    local inventory = get_component(entity, "Inventory2Component")
+    if inventory ~= nil then
+        ComponentSetValue2(inventory, "mActualActiveItem", 0)
+    end
+end
+
+-- By how much the perk changed max health, append/perks_common.lua of perk_patches saves it. It's nil for perks that
+-- were taken before that was saved.
+local function get_max_hp_change(perk_id, number)
+    return tonumber(GlobalsGetValue(perk_removal.get_max_hp_name(perk_id, number), ""))
+end
+
+function perk_removal.get_max_hp_name(perk_id, number)
+    return "ew_max_hp_change_" .. perk_id .. "_" .. number
+end
+
+local function set_max_hp(entity, value)
+    local damage_model = get_component(entity, "DamageModelComponent")
+    local max_hp = math.max(MIN_MAX_HP, value)
+    ComponentSetValue2(damage_model, "max_hp", max_hp)
+    ComponentSetValue2(damage_model, "hp", math.min(max_hp, ComponentGetValue2(damage_model, "hp")))
+end
+
+local function undo_extra_hp(entity, left, counts)
+    -- Teammates tell how much health they have.
+    if entity ~= ctx.my_player.entity then
+        return
+    end
+    if ctx.proxy_opt.game_mode == "shared_health" then
+        -- It gave half of the part of max health that belongs to one player.
+        local part = 0.5 / math.max(1, get_global("ew_player_count", 1))
+        CrossCall("ew_perks_modify_max_hp", 1 - 0.5 / (1 + part))
+        return
+    end
+    local _, max_hp, has_hp = util.get_ent_health(entity)
+    if not has_hp then
+        return
+    end
+    local change = get_max_hp_change("EXTRA_HP", left + 1)
+    if (counts.GLASS_CANNON or 0) > 0 then
+        -- There is less when they lose that one.
+        local glass_change = get_max_hp_change("GLASS_CANNON", 1)
+        if change ~= nil and glass_change ~= nil then
+            GlobalsSetValue(perk_removal.get_max_hp_name("GLASS_CANNON", 1), tostring(glass_change + change))
+        end
+        return
+    end
+    set_max_hp(entity, max_hp - (change or max_hp / 3))
+end
+
+local function undo_glass_cannon(entity, left)
+    -- With shared health it doesn't change any.
+    if left > 0 or ctx.proxy_opt.game_mode == "shared_health" then
+        return
+    end
+    util.set_ent_health_cap(entity, 0)
+    local _, max_hp, has_hp = util.get_ent_health(entity)
+    if not has_hp or entity ~= ctx.my_player.entity then
+        return
+    end
+    local change = get_max_hp_change("GLASS_CANNON", 1)
+    set_max_hp(entity, change and max_hp - change or math.max(max_hp, USUAL_MAX_HP))
+end
+
+-- `usual` is how many there are without the perk.
+local function lower_global(name, usual)
+    return function()
+        GlobalsSetValue(name, tostring(math.max(usual, get_global(name, usual) - 1)))
+    end
+end
+
 local function undo_strong_kick(entity)
     local kick = get_component(entity, "KickComponent")
     if kick ~= nil then
@@ -319,27 +441,38 @@ local function undo_vampirism(entity)
     end
 end
 
-local function undo_legs(entity, left)
-    local walker = MISC .. "attack_foot/limb_walker.xml"
-    lower_event("LUKKI")
-    change_speed(entity, 1 / 1.25)
-    if left == 0 then
-        GameRemoveFlagRun("ATTACK_FOOT_CLIMBER")
-        remove_children(entity, walker, 1000)
-        remove_children(entity, MISC .. "attack_foot/limb_attacker.xml", 1000)
-        remove_children(entity, MISC .. "attack_foot/limb_climb.xml", 1000)
-    else
-        remove_children(entity, walker, 2)
-        remove_children(entity, MISC .. "attack_foot/limb_attacker.xml", 1)
-        for _, child in ipairs(EntityGetAllChildren(entity) or {}) do
-            local limb = EntityGetFilename(child) == walker and get_component(child, "IKLimbComponent")
-            if limb then
-                ComponentSetValue2(limb, "length", ComponentGetValue2(limb, "length") / 1.5)
+-- Two perks give legs. `walkers` are the files of those that carry the player, with how many of them every perk after the
+-- first one adds.
+local function undo_legs(other_perk, walkers, attacker)
+    return function(entity, left, counts)
+        lower_event("LUKKI")
+        change_speed(entity, 1 / 1.25)
+        if left == 0 then
+            for file in pairs(walkers) do
+                remove_children(entity, file, 1000)
+            end
+            remove_children(entity, attacker, 1000)
+            -- Each of the two perks adds one of these.
+            local has_other = (counts[other_perk] or 0) > 0
+            remove_children(entity, MISC .. "attack_foot/limb_climb.xml", has_other and 1 or 1000)
+            if not has_other then
+                GameRemoveFlagRun("ATTACK_FOOT_CLIMBER")
+            end
+        else
+            for file, amount in pairs(walkers) do
+                remove_children(entity, file, amount)
+            end
+            remove_children(entity, attacker, 1)
+            for _, child in ipairs(EntityGetAllChildren(entity) or {}) do
+                local limb = walkers[EntityGetFilename(child)] and get_component(child, "IKLimbComponent")
+                if limb then
+                    ComponentSetValue2(limb, "length", ComponentGetValue2(limb, "length") / 1.5)
+                end
             end
         end
-    end
-    if left <= 1 then
-        lower_lukkiness(entity)
+        if left <= 1 then
+            lower_lukkiness(entity)
+        end
     end
 end
 
@@ -425,7 +558,54 @@ end
 -- counted: name of the child that knows how many of these perks the player has. It's also in `single`
 -- multipliers: what the damage that the player takes was multiplied by
 -- undo: function for everything else, it gets the player, how many of the perk are left, and how many of every perk
+-- last: same, but only when the last one of these perks is gone
 local UNDO = {
+    -- These only did something to wands, or gave something, at the moment they were taken.
+    ALWAYS_CAST = {},
+    EXTRA_MANA = {},
+    EXTRA_SLOTS = {},
+    FASTER_WANDS = {},
+    GAMBLE = {},
+    MEGA_BEAM_STONE = {},
+
+    EXTRA_HP = { undo = undo_extra_hp },
+    GLASS_CANNON = { undo = undo_glass_cannon },
+    RESPAWN = { undo = change_halo(-1) },
+    EXTRA_MONEY = {},
+    EXTRA_MONEY_TRICK_KILL = {},
+    GOLD_IS_FOREVER = { last = undo_world_state("perk_gold_is_forever") },
+    TRICK_BLOOD_MONEY = { last = undo_world_state("perk_trick_kills_blood_money") },
+    EXPLODING_GOLD = {
+        last = function()
+            GameRemoveFlagRun("exploding_gold")
+        end,
+    },
+    GLOBAL_GORE = { undo = change_halo(1) },
+    GENOME_MORE_HATRED = { undo = undo_relations(-25, 1) },
+    GENOME_MORE_LOVE = { undo = undo_relations(25, -1) },
+    PEACE_WITH_GODS = {
+        undo = change_halo(-1),
+        last = function()
+            GlobalsSetValue("TEMPLE_PEACE_WITH_GODS", "0")
+        end,
+    },
+    UNLIMITED_SPELLS = { last = undo_unlimited_spells },
+    -- Wands that don't shuffle anymore stay like that.
+    NO_MORE_SHUFFLE = {
+        last = function()
+            GlobalsSetValue("PERK_NO_MORE_SHUFFLE_WANDS", "0")
+        end,
+    },
+    EXTRA_PERK = { undo = lower_global("TEMPLE_PERK_COUNT", 3) },
+    EXTRA_SHOP_ITEM = { undo = lower_global("TEMPLE_SHOP_ITEM_COUNT", 5) },
+    PERKS_LOTTERY = {
+        undo = function()
+            local chance = get_global("TEMPLE_PERK_DESTROY_CHANCE", 100) * 2
+            GlobalsSetValue("TEMPLE_PERK_DESTROY_CHANCE", tostring(math.min(100, chance)))
+        end,
+    },
+    MOON_RADAR = { components = { SCRIPTS .. "radar_moon.lua" } },
+    MAP = { children = { MISC .. "map.xml" } },
     CRITICAL_HIT = {},
     BREATH_UNDERWATER = {
         undo = function(entity, _, counts)
@@ -516,7 +696,19 @@ local UNDO = {
         components = { SCRIPTS .. "revenge_bullet.lua" },
         multipliers = { explosion = 0.8, projectile = 0.8 },
     },
-    ATTACK_FOOT = { undo = undo_legs },
+    ATTACK_FOOT = {
+        undo = undo_legs(
+            "LEGGY_FEET",
+            { [MISC .. "attack_foot/limb_walker.xml"] = 2 },
+            MISC .. "attack_foot/limb_attacker.xml"
+        ),
+    },
+    LEGGY_FEET = {
+        undo = undo_legs("ATTACK_FOOT", {
+            [MISC .. "attack_leggy/leggy_limb_left.xml"] = 1,
+            [MISC .. "attack_leggy/leggy_limb_right.xml"] = 1,
+        }, MISC .. "attack_leggy/leggy_limb_attacker.xml"),
+    },
     PLAGUE_RATS = {
         single = { SCRIPTS .. "plague_rats.lua" },
         undo = function(entity, _, counts)
@@ -609,8 +801,9 @@ local UNDO = {
     INGEST_PROJECTILES = { components = { SCRIPTS .. "ingest_projectiles.lua" } },
 }
 
-function perk_removal.is_possible(perk_id)
-    return UNDO[perk_id] ~= nil
+-- Perks of other mods can only tell themselves how to undo all of them at once.
+local function get_rules(perk)
+    return UNDO[perk.id] or { last = perk.func_remove }
 end
 
 local function get_count_name(perk_id)
@@ -641,7 +834,7 @@ function perk_removal.remove_from(entity, perk, counts, is_icon_only)
         return
     end
     local left = counts[perk.id] or 0
-    local rules = UNDO[perk.id]
+    local rules = get_rules(perk)
     for _, effect in ipairs({ perk.game_effect or false, perk.game_effect2 or false }) do
         if effect then
             remove_effect(entity, effect)
@@ -673,6 +866,9 @@ function perk_removal.remove_from(entity, perk, counts, is_icon_only)
     if rules.undo ~= nil then
         rules.undo(entity, left, counts)
     end
+    if rules.last ~= nil and left == 0 then
+        rules.last(entity)
+    end
 end
 
 -- Removes one perk of the local player. Returns if they had it. Teammates notice it when they get the list of perks.
@@ -680,7 +876,7 @@ function perk_removal.discard(perk_id, counts)
     dofile_once("data/scripts/perks/perk.lua")
     local perk = get_perk_with_id(perk_list, perk_id)
     counts = perk_removal.get_real_counts(counts)
-    if perk == nil or UNDO[perk_id] == nil or (counts[perk_id] or 0) < 1 then
+    if perk == nil or (counts[perk_id] or 0) < 1 then
         return false
     end
     counts[perk_id] = counts[perk_id] - 1
@@ -697,7 +893,14 @@ function perk_removal.discard(perk_id, counts)
             GameRemoveFlagRun(get_perk_picked_flag_name(id))
         end
     end
+    GlobalsSetValue(DROPPED .. perk_id, tostring(perk_removal.get_dropped(perk_id) + 1))
     return true
+end
+
+-- How many of a perk the local player has dropped in this run. Teammates still have theirs if it's one for the team, so
+-- it would come back.
+function perk_removal.get_dropped(perk_id)
+    return get_global(DROPPED .. perk_id, 0)
 end
 
 return perk_removal

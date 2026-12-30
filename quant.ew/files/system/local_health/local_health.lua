@@ -591,6 +591,52 @@ local last_hp
 
 local last_active
 
+-- Some things in the game delete a player at once, no matter how much health they have, like the touch spells do.
+-- Nobody can do anything without a body, and the others still count them as alive. So the body is made again from a copy
+-- that is a few seconds old, and dies like any other.
+local BODY_COPY_INTERVAL = 300
+-- Whatever deleted the body should be gone by then.
+local BODY_DELAY = 10
+
+local body_copy
+local body_lost_since
+
+local function update_body_copy()
+    if GameHasFlagRun("ew_flag_notplayer_active") then
+        -- It's different after a revive.
+        body_copy = nil
+    elseif
+        not ctx.my_player.currently_polymorphed
+        and EntityHasTag(ctx.my_player.entity, "player_unit")
+        and (body_copy == nil or GameGetFrameNum() % BODY_COPY_INTERVAL == 7)
+    then
+        body_copy = util.serialize_entity(ctx.my_player.entity)
+    end
+end
+
+local function replace_lost_body()
+    if EntityGetIsAlive(ctx.my_player.entity) then
+        body_lost_since = nil
+        update_body_copy()
+        return
+    end
+    -- The winner of the last fight is deleted by the ending of the game.
+    if body_copy == nil or ctx.is_ending_decided or GameHasFlagRun("ew_flag_notplayer_active") then
+        return
+    end
+    body_lost_since = body_lost_since or GameGetFrameNum()
+    if GameGetFrameNum() - body_lost_since < BODY_DELAY then
+        return
+    end
+    print("The player was deleted, making the body again")
+    local player = util.deserialize_entity(body_copy, ctx.my_player.pos_x, ctx.my_player.pos_y)
+    np.SetPlayerEntity(player)
+    ctx.my_player.entity = player
+    polymorph.switch_entity(player)
+    local _, max_hp = util.get_ent_health(player)
+    util.set_ent_health(player, { 0, max_hp })
+end
+
 -- only check via parent, if entity is too deep this returns false
 -- assumes that inventory quick always named `inventory_quick`
 local function is_entity_in_quick_inventory(entity)
@@ -606,7 +652,10 @@ local function is_entity_in_quick_inventory(entity)
 end
 
 function module.on_world_update()
+    replace_lost_body()
     local notplayer_active = GameHasFlagRun("ew_flag_notplayer_active")
+    -- The last player alive wins then, that would never happen if the others could come back.
+    local can_come_back = not GameHasFlagRun("ending_game_completed")
     local player_ent = ctx.my_player.entity
     local hp, max_hp = util.get_ent_health(player_ent)
     if GameGetFrameNum() % 17 == 3 or hp ~= last_hp or last_active ~= notplayer_active then
@@ -630,6 +679,7 @@ function module.on_world_update()
         and notplayer_active
         and GameHasFlagRun("ew_flag_heart_picked_up")
         and not in_inventory
+        and can_come_back
 
     if heart_statue_should_revive then
         local revive_anywhere = ctx.proxy_opt.revive_on_drop
@@ -662,12 +712,12 @@ function module.on_world_update()
         and EntityHasTag(ctx.my_player.entity, "ew_notplayer")
     then
         revive_on_spot.update_spectating()
-        if revive_on_spot.update_dead_player() then
+        if can_come_back and revive_on_spot.update_dead_player() then
             local x, y = EntityGetTransform(ctx.my_player.entity)
             rpc.revive_message()
             revive_on_spot.clear_revive_spot(x, y)
             revive_in_revive_on_spot_mode(x, y)
-        elseif revive_on_spot.update_self_revive() then
+        elseif can_come_back and revive_on_spot.update_self_revive() then
             local x, y, place = revive_on_spot.get_safe_point()
             rpc.revive_message("at " .. place)
             revive_in_revive_on_spot_mode(x, y)
@@ -850,6 +900,21 @@ local function revive_at(x, y)
     return true
 end
 
+-- Everyone takes part in the ending, also those who are dead when it starts. Returns false if this player isn't dead, or
+-- comes back in another way.
+local function revive_for_ending(x, y)
+    if not GameHasFlagRun("ew_flag_notplayer_active") or not ctx.proxy_opt.no_notplayer then
+        return false
+    end
+    rpc.revive_message()
+    if ctx.proxy_opt.revive_on_spot then
+        revive_in_revive_on_spot_mode(x, y)
+    else
+        revive_from_no_notplayer(x, y)
+    end
+    return true
+end
+
 -- Provides health capability
 ctx.cap.health = {
     --health = module.health,
@@ -858,6 +923,7 @@ ctx.cap.health = {
     --set_max_health = module.set_max_health,
     --inflict_damage = module.inflict_damage,
     revive_at = revive_at,
+    revive_for_ending = revive_for_ending,
     is_anyone_alive = is_anyone_alive,
     do_game_over = function(message)
         rpc.trigger_game_over(message)

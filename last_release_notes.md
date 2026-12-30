@@ -1,10 +1,34 @@
-## Noita Entangled Worlds v1.6.813 (custom build)
+## Noita Entangled Worlds v1.6.814 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**Drop any perk, anywhere.** Your perks are always shown in the lower right corner now. Move the mouse over one and click **[Drop it]**, and it's gone at once.
+
+- This works for every perk, also for those from the start of the run. There is no setting for it, and the upgrade tree isn't needed.
+- Extra max health from a perk is taken back. Better wands and items that a perk gave you stay.
+- Perks that the whole team shares are only dropped for you.
+- The **[Discard perks]** button in the inventory is gone.
+
+**The ending can't get stuck like before:**
+
+- The game could delete a player with full health during the "Fight for the spoils". They had no character anymore, but still counted as alive, so the fight never ended. Now they die normally, everywhere in the game.
+- Nobody can be revived during that fight anymore, that also kept it from ending.
+- Players who are dead when the ending starts are brought back for it.
+- Players who lost the connection don't stop the others from winning. The game waits 15 seconds for them.
+
+**Weapons do a bit more damage** at level 1, and so also at every other level:
+
+- **Guns**: 15% to 40% more. The sniper rifle, the SMG, the rifle and the shotgun gained the most.
+- **Melee weapons**: 8% to 24% more, the spear and the broadsword gained the most.
+- **Horses**: 14% to 25% more, except for the pegasus.
+- **Animals of druids**: 15% to 33% more for the wolf, the bat, the frog and the mole.
+- Summoned guards and riflemen shoot the same bullets, so they are stronger too.
+
+## Added in v1.6.813
 
 **Every gate to a boss arena works.** A level can have up to three portals with a red gate next to them, but only one of these gates let you in. The others had no label and did nothing. Now you can use any of them.
 
@@ -100,7 +124,7 @@ Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_ent
 **Upgrade tree:**
 
 - **Blessed**: every player picks 1 of 3 perks instead of getting random ones, or discards all three. With classes on, there are no perks that were made for another class.
-- **Discarding perks**: open your inventory and press **[Discard perks]** at the bottom to get rid of a perk you have. This works for 80 perks. It doesn't for those that only give something once, like extra health, and those that the whole team shares.
+- **Discarding perks**: you can get rid of a perk you have, see above.
 
 **Fixes:**
 

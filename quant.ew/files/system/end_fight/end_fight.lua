@@ -99,10 +99,36 @@ end
 
 local winner
 
+-- In frames, how long somebody has to be the only one alive to win.
+local WIN_DELAY = 60
+-- Same, if somebody has lost the connection. They could still come back.
+local RECONNECT_DELAY = 900
+
+-- Bodies of teammates can be missing for a moment, so what their game says about them counts too.
+local function is_fighting(player_data)
+    return not player_data.dc
+        and not EntityHasTag(player_data.entity, "ew_notplayer")
+        and (player_data.status == nil or player_data.status.is_alive)
+end
+
+local function get_win_delay()
+    for _, player_data in pairs(ctx.players) do
+        if player_data.dc then
+            return RECONNECT_DELAY
+        end
+    end
+    return WIN_DELAY
+end
+
+rpc.opts_reliable()
 rpc.opts_everywhere()
 function rpc.try_kill(x, y)
+    if done then
+        return
+    end
     EntityLoad("mods/quant.ew/files/system/end_fight/gold_effect.xml", x, y)
     done = true
+    ctx.is_ending_decided = true
     async(function()
         wait(300)
         if not ctx.run_ended then
@@ -173,31 +199,17 @@ function end_fight.on_world_update()
                 end
             end
             if init == -1 then
-                if not GameHasFlagRun("ew_fight_started") then
-                    GameAddFlagRun("ew_fight_started")
-                else
-                    local damage = ComponentGetValue2(ctx.my_player.entity, "DamageModelComponent")
-                    if damage ~= nil then
-                        ComponentSetValue2(damage, "ui_report_damage", false)
-                        ComponentSetValue2(damage, "hp", 2 ^ -38)
-                    end
-                    EntityInflictDamage(
-                        ctx.my_player.entity,
-                        100000000,
-                        "DAMAGE_CURSE",
-                        "",
-                        "None",
-                        0,
-                        0,
-                        GameGetWorldStateEntity()
-                    )
+                if not EntityGetIsAlive(ctx.my_player.entity) then
+                    return
                 end
+                GameAddFlagRun("ew_fight_started")
                 local _, y = EntityGetTransform(ctx.my_player.entity)
                 np.MagicNumbersSetValue("STREAMING_CHUNK_TARGET", 6)
                 np.MagicNumbersSetValue("GRID_FLEXIBLE_MAX_UPDATES", 1)
                 if EntityHasTag(ctx.my_player.entity, "ew_notplayer") then
                     remove_game_effects()
-                    local damage = ComponentGetValue2(ctx.my_player.entity, "DamageModelComponent")
+                    local damage =
+                        EntityGetFirstComponentIncludingDisabled(ctx.my_player.entity, "DamageModelComponent")
                     if damage ~= nil then
                         ComponentSetValue2(damage, "ui_report_damage", false)
                         ComponentSetValue2(damage, "hp", 2 ^ -38)
@@ -207,7 +219,7 @@ function end_fight.on_world_update()
                         100000000,
                         "DAMAGE_CURSE",
                         "",
-                        "None",
+                        "NONE",
                         0,
                         0,
                         GameGetWorldStateEntity()
@@ -219,13 +231,13 @@ function end_fight.on_world_update()
                         -100000000,
                         "DAMAGE_HEALING",
                         "",
-                        "None",
+                        "NONE",
                         0,
                         0,
                         GameGetWorldStateEntity()
                     )
                 end
-                GamePrintImportant("Fight for the spoils")
+                GamePrintImportant("Fight for the spoils", "The last player alive wins")
                 init = GameGetFrameNum() + 10
                 if y > 10414 then
                     teleport_random()
@@ -235,18 +247,22 @@ function end_fight.on_world_update()
             elseif init < GameGetFrameNum() and GameGetFrameNum() % 10 == 0 then
                 local exists = false
                 for peer_id, playerdata in pairs(ctx.players) do
-                    if peer_id ~= ctx.my_id and not EntityHasTag(playerdata.entity, "ew_notplayer") then
+                    if peer_id ~= ctx.my_id and is_fighting(playerdata) then
                         exists = true
-                        GenomeSetHerdId(playerdata.entity, "player_pvp")
+                        if EntityGetIsAlive(playerdata.entity) then
+                            GenomeSetHerdId(playerdata.entity, "player_pvp")
+                        end
                     end
                 end
-                if not exists and not EntityHasTag(ctx.my_player.entity, "ew_notplayer") then
+                local is_alive = EntityGetIsAlive(ctx.my_player.entity)
+                    and not EntityHasTag(ctx.my_player.entity, "ew_notplayer")
+                if not exists and is_alive then
                     if try_kill <= GameGetFrameNum() and try_kill ~= -1 then
                         local x, y = EntityGetTransform(ctx.my_player.entity)
                         rpc.try_kill(x, y)
                         return
                     elseif try_kill == -1 then
-                        try_kill = GameGetFrameNum() + 60
+                        try_kill = GameGetFrameNum() + get_win_delay()
                     end
                 else
                     try_kill = -1

@@ -11,7 +11,6 @@ local tether = dofile_once("mods/quant.ew/files/system/player_tether/player_teth
 local wands = dofile_once(dir .. "wands.lua")
 local wand_offer = dofile_once(dir .. "wand_offer.lua")
 local perk_offer = dofile_once(dir .. "perk_offer.lua")
-local perk_discard = dofile_once(dir .. "perk_discard.lua")
 
 local module = {}
 
@@ -325,7 +324,6 @@ function module.on_world_update()
     -- One menu after another.
     local is_other_menu_open = wand_offer.is_pending() or (classes ~= nil and classes.is_choosing())
     perk_offer.update(not is_other_menu_open and chooser or nil)
-    perk_discard.update(chooser)
 end
 
 return module

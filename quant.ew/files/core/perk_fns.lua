@@ -187,13 +187,8 @@ local function deal_with_globals(perk_id, count)
     end
 end
 
-local wait_for_globals
-
--- They discarded a perk. Returns false if it isn't known how to take it away from them.
+-- They dropped a perk.
 local function remove_perks(entity, perk_info, old_count, perk_data)
-    if not perk_removal.is_possible(perk_info.id) then
-        return false
-    end
     local counts = {}
     for perk_id, count in pairs(perk_data) do
         counts[perk_id] = count
@@ -202,7 +197,6 @@ local function remove_perks(entity, perk_info, old_count, perk_data)
         counts[perk_info.id] = left
         perk_removal.remove_from(entity, perk_info, counts, perks_to_ignore[perk_info.id])
     end
-    return true
 end
 
 function perk_fns.update_perks(perk_data, player_data)
@@ -244,13 +238,7 @@ function perk_fns.update_perks(perk_data, player_data)
         if perk_info.id == "EDIT_WANDS_EVERYWHERE" and (perk_data[perk_info.id] or 0) == 0 then
             player_data.twwe = nil
         end
-        if not remove_perks(entity, perk_info, current_counts[perk_info.id], perk_data) then
-            -- They get a new body with the perks that are left.
-            player_data.twwe = nil
-            wait_for_globals = GameGetFrameNum() + 60 * 60 * 20
-            EntityKill(entity)
-            return
-        end
+        remove_perks(entity, perk_info, current_counts[perk_info.id], perk_data)
     end
 
     util.set_ent_variable(entity, "ew_current_perks", perk_data)
@@ -320,14 +308,10 @@ function perk_fns.on_world_update()
         end
         first = false
     end
-    if
-        GameGetFrameNum() % 60 == 40
-        and (wait_for_globals == nil or GameGetFrameNum() > wait_for_globals)
-        and not EntityHasTag(ctx.my_player.entity, "ew_notplayer")
-    then
-        wait_for_globals = nil
+    if GameGetFrameNum() % 60 == 40 and not EntityHasTag(ctx.my_player.entity, "ew_notplayer") then
         for perk_id, num in pairs(to_spawn) do
-            local n = perk_fns.get_my_perks()[perk_id] or 0
+            -- What was dropped doesn't come back.
+            local n = (perk_fns.get_my_perks()[perk_id] or 0) + perk_removal.get_dropped(perk_id)
             if num > n then
                 local perk_info = get_perk_with_id(perk_list, perk_id)
                 for _ = 1, num - n do

@@ -17,6 +17,16 @@ ModLuaFileAppend(
 )
 util.replace_text_in("data/entities/animals/boss_centipede/boss_centipede_shield.lua", "player_unit", "ew_peer")
 
+-- In frames. Players who were far away or dead wait until the room is there, but not longer than this.
+local MIN_LOADING = 30
+local MAX_LOADING = 900
+local LOADED_RADIUS = 64
+
+local function is_loaded(x, y)
+    local left, top = math.floor(x - LOADED_RADIUS), math.floor(y - LOADED_RADIUS)
+    return DoesWorldExistAt(left, top, left + 2 * LOADED_RADIUS, top + 2 * LOADED_RADIUS)
+end
+
 local function float()
     local character_data = EntityGetFirstComponentIncludingDisabled(ctx.my_player.entity, "CharacterDataComponent")
     ComponentSetValue2(character_data, "mVelocity", 0, -40)
@@ -25,8 +35,13 @@ end
 rpc.opts_reliable()
 rpc.opts_everywhere()
 function rpc.gather_and_do_ending(x, y, sx, sy)
+    -- Teammates can be done with it a bit earlier, see rpc.check_gamemode.
+    ctx.ending_starts_until = GameGetFrameNum() + MAX_LOADING + 120
     local died = false
-    if EntityHasTag(ctx.my_player.entity, "ew_notplayer") then
+    local revive = ctx.cap.health and ctx.cap.health.revive_for_ending
+    if revive ~= nil and revive(x, y) then
+        died = true
+    elseif EntityHasTag(ctx.my_player.entity, "ew_notplayer") then
         died = true
         local damage = EntityGetFirstComponentIncludingDisabled(ctx.my_player.entity, "DamageModelComponent")
         if damage ~= nil then
@@ -54,13 +69,13 @@ function rpc.gather_and_do_ending(x, y, sx, sy)
         local entity = EntityCreateNew("totally_sampo")
         EntitySetTransform(entity, sx, sy)
 
-        wait(10)
-        EntitySetTransform(ctx.my_player.entity, x, y)
-        wait(10)
-        EntitySetTransform(ctx.my_player.entity, x, y)
-        wait(10)
-
-        EntitySetTransform(ctx.my_player.entity, x, y)
+        for frame = 1, MAX_LOADING do
+            if frame > MIN_LOADING and is_loaded(x, y) then
+                break
+            end
+            wait(1)
+            EntitySetTransform(ctx.my_player.entity, x, y)
+        end
         float()
 
         -- Emulate the following script being called from LuaComponent

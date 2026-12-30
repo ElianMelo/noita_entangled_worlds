@@ -3,7 +3,7 @@
     <Base file="data/entities/projectiles/machinegun_bullet_slower.xml">
         <ProjectileComponent
             friendly_fire="0"
-            damage="0.025"
+            damage="0.034"
             speed_min="550"
             speed_max="650"
             direction_random_rad="0.03"
