@@ -40,6 +40,18 @@
         value_float="0">
     </VariableStorageComponent>
 
+    <VariableStorageComponent
+        _tags="ew_synced_var"
+        name="ew_on_hit_spells"
+        value_string="">
+    </VariableStorageComponent>
+
+    <VariableStorageComponent
+        _tags="ew_synced_var"
+        name="ew_item_level"
+        value_int="1">
+    </VariableStorageComponent>
+
     <LuaComponent
         script_source_file="mods/quant.ew/files/system/classes/summons/init.lua"
         execute_on_added="1"

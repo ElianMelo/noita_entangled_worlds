@@ -8,6 +8,9 @@
 
         <AnimalAIComponent
             attack_ranged_frames_between="70"
+            attack_ranged_entity_file="mods/quant.ew/files/system/classes/summons/dark_flame.xml"
+            attack_melee_damage_min="0.2"
+            attack_melee_damage_max="0.3"
             needs_food="0"
             aggressiveness_min="100"
             aggressiveness_max="100"
@@ -38,6 +41,18 @@
         value_string=""
         value_int="0"
         value_float="0">
+    </VariableStorageComponent>
+
+    <VariableStorageComponent
+        _tags="ew_synced_var"
+        name="ew_on_hit_spells"
+        value_string="">
+    </VariableStorageComponent>
+
+    <VariableStorageComponent
+        _tags="ew_synced_var"
+        name="ew_item_level"
+        value_int="1">
     </VariableStorageComponent>
 
     <LuaComponent

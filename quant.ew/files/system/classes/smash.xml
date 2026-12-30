@@ -18,7 +18,7 @@
             create_cell_probability="0"
             hole_destroy_liquid="0"
             hole_enabled="1"
-            ray_energy="60000"
+            ray_energy="300000"
             max_durability_to_destroy="10"
             particle_effect="0"
             physics_explosion_power.min="0.2"

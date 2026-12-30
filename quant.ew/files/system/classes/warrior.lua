@@ -4,7 +4,7 @@
 --   killing something with one of their weapons heals them
 
 local melee = dofile_once("mods/quant.ew/files/system/classes/melee.lua")
-local stages = dofile_once("mods/quant.ew/files/core/stages.lua")
+local stats = dofile_once("mods/quant.ew/files/core/player_stats.lua")
 
 local dir = "mods/quant.ew/files/system/classes/"
 local info = dofile_once(dir .. "info.lua")
@@ -25,9 +25,13 @@ local dash
 local dash_ready_frame = 0
 local was_hint_shown = false
 
-local function is_warrior(player)
+local function get_class(player)
     local player_data = player_fns.get_player_data_by_local_entity_id(player)
-    return player_data ~= nil and player_data.class == "warrior"
+    return player_data and player_data.class
+end
+
+local function is_warrior(player)
+    return get_class(player) == "warrior"
 end
 
 function warrior.get_fury(player)
@@ -55,12 +59,11 @@ function melee.on_hit(player)
 end
 
 -- Others can use the weapons too, but they aren't as good with them.
-function melee.get_multiplier(player)
-    if not is_warrior(player) then
+function melee.get_multiplier(player, weapon)
+    if weapon.attack == "charge" or not is_warrior(player) then
         return 1
     end
-    local growth = 1 + info.MELEE_GROWTH * stages.of_entity(player)
-    return growth * (1 + warrior.get_fury(player) * info.FURY_DAMAGE / 100)
+    return 1 + warrior.get_fury(player) * info.FURY_DAMAGE / 100
 end
 
 -- Called when the local player has killed an enemy.
@@ -73,10 +76,7 @@ function warrior.on_kill()
     if wand == nil or wand == 0 or not EntityGetIsAlive(wand) or melee.inspect(wand) == nil then
         return
     end
-    local hp, max_hp, has_hp = util.get_ent_health(player)
-    if has_hp and hp > 0 and hp < max_hp then
-        -- With shared health, the damage system notices the change and tells the host.
-        util.set_ent_health(player, { math.min(max_hp, hp + max_hp * info.KILL_HEAL / 100) })
+    if stats.heal(player, info.KILL_HEAL) then
         local x, y = EntityGetTransform(player)
         EntityLoad(dir .. "heal_spark.xml", x, y - 4)
     end
@@ -143,7 +143,7 @@ local function draw(player)
         table.insert(lines, { string.format("Dash %.1f", wait / 60), 0.75, 0.85, 1 })
     end
     local x, y = EntityGetTransform(player)
-    local gui_x, gui_y = world2gui(x, y + 7)
+    local gui_x, gui_y = world2gui(x, y + 9)
     GuiOptionsAdd(gui, GUI_OPTION.NonInteractive)
     for i, line in ipairs(lines) do
         GuiZSetForNextWidget(gui, 11)

@@ -7,7 +7,10 @@ local wands = {}
 -- Stays with the wand, even when somebody else picks it up later.
 local MARKER = "ew_roguelite_wand"
 
-local MAX_WANDS = 4
+-- More than these can't be carried.
+wands.MAX = 4
+
+local PICKUP_DELAY = 60
 
 function wands.has_marker(entity, name)
     for _, var in ipairs(EntityGetComponentIncludingDisabled(entity, "VariableStorageComponent") or {}) do
@@ -27,7 +30,9 @@ function wands.get_all(player)
     for _, inventory in ipairs(EntityGetAllChildren(player) or {}) do
         if EntityGetName(inventory) == "inventory_quick" then
             for _, item in ipairs(EntityGetAllChildren(inventory) or {}) do
-                if EZWand.IsWand(item) then
+                -- EZWand.IsWand can't be asked about items without this.
+                local ability = EntityGetFirstComponentIncludingDisabled(item, "AbilityComponent")
+                if ability ~= nil and EZWand.IsWand(item) then
                     table.insert(found, item)
                 end
             end
@@ -36,13 +41,30 @@ function wands.get_all(player)
     return found
 end
 
--- Also tells the player if there isn't any.
-function wands.has_space(player)
-    if #wands.get_all(player) >= MAX_WANDS then
-        GamePrint("You can't carry more wands, drop one first")
-        return false
+-- Puts it on the ground where the player is. Teammates can take it too.
+function wands.drop(player, wand)
+    local x, y = EntityGetTransform(player)
+    local inventory = EntityGetFirstComponentIncludingDisabled(player, "Inventory2Component")
+    if inventory ~= nil then
+        if ComponentGetValue2(inventory, "mActiveItem") == wand then
+            ComponentSetValue2(inventory, "mActiveItem", 0)
+            ComponentSetValue2(inventory, "mActualActiveItem", 0)
+        end
+        ComponentSetValue2(inventory, "mForceRefresh", true)
     end
-    return true
+    EntityRemoveFromParent(wand)
+    EntitySetComponentsWithTagEnabled(wand, "enabled_in_hand", false)
+    EntitySetComponentsWithTagEnabled(wand, "enabled_in_inventory", false)
+    EntitySetComponentsWithTagEnabled(wand, "enabled_in_world", true)
+    EntitySetTransform(wand, x, y - 6, 0)
+    local item = EntityGetFirstComponentIncludingDisabled(wand, "ItemComponent")
+    if item ~= nil then
+        ComponentSetValue2(item, "play_hover_animation", true)
+        ComponentSetValue2(item, "spawn_pos", x, y - 6)
+        ComponentSetValue2(item, "next_frame_pickable", GameGetFrameNum() + PICKUP_DELAY)
+    end
+    -- From now on it's an item in the world for everyone.
+    CrossCall("ew_thrown", wand)
 end
 
 function wands.give(player, wand)

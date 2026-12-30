@@ -1,0 +1,10 @@
+<!-- A horse that follows a player. pets.lua moves it, picks its coat, and creates another one if it's gone. It's only
+     a picture: nothing can hurt it, and it doesn't get in the way of anything. -->
+<Entity tags="ew_pet">
+    <SpriteComponent
+        image_file="mods/quant.ew/files/system/pets/horse_brown.xml"
+        rect_animation="stand"
+        next_rect_animation="stand"
+        z_index="0.7">
+    </SpriteComponent>
+</Entity>

@@ -1,10 +1,10 @@
 -- Takes a part of the max health of whoever this is on.
 local get_who_shot = dofile_once("mods/quant.ew/files/system/gun_drops/elements/who_shot.lua")
 
-local PART = 0.02
-local MIN_DAMAGE = 0.05
+local PART = 0.01
+local MIN_DAMAGE = 0.025
 -- For bosses.
-local MAX_DAMAGE = 0.4
+local MAX_DAMAGE = 0.2
 
 local effect = GetUpdatedEntityID()
 local enemy = EntityGetRootEntity(effect)

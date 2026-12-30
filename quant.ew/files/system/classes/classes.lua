@@ -4,19 +4,24 @@
 local dir = "mods/quant.ew/files/system/classes/"
 
 ModLuaFileAppend("data/scripts/gun/gun_actions.lua", dir .. "actions.lua")
+ModLuaFileAppend("data/scripts/gun/gun.lua", dir .. "gun.lua")
 -- Has to be after the one of randomize_perks.
 ModLuaFileAppend("data/scripts/perks/perk.lua", dir .. "perks.lua")
 
 local card_menu = dofile_once("mods/quant.ew/files/core/card_menu.lua")
+local item_level = dofile_once("mods/quant.ew/files/core/item_level.lua")
 local offer_queue = dofile_once("mods/quant.ew/files/core/offer_queue.lua")
 local stages = dofile_once("mods/quant.ew/files/core/stages.lua")
 local stats = dofile_once("mods/quant.ew/files/core/player_stats.lua")
 local magazines = dofile_once("mods/quant.ew/files/system/gun_drops/magazines.lua")
-local parts = dofile_once("mods/quant.ew/files/system/gun_drops/parts.lua")
+local gun_drops = dofile_once("mods/quant.ew/files/system/gun_drops/gun_drops.lua")
+local wand_swap = dofile_once("mods/quant.ew/files/system/roguelite/wand_swap.lua")
 local wands = dofile_once("mods/quant.ew/files/system/roguelite/wands.lua")
 local info = dofile_once(dir .. "info.lua")
 local items = dofile_once(dir .. "items.lua")
+local drops = dofile_once(dir .. "drops.lua")
 local melee = dofile_once(dir .. "melee.lua")
+local riding = dofile_once(dir .. "riding.lua")
 local summons = dofile_once(dir .. "summons.lua")
 local warrior = dofile_once(dir .. "warrior.lua")
 
@@ -37,14 +42,11 @@ for _, class in ipairs(info.CLASSES) do
     table.insert(class_cards, { title = class.name, image = class.image, lines = class.lines, button = "[Choose]" })
 end
 
-local is_bullet = {}
-for _, shot in ipairs(parts.SHOTS) do
-    is_bullet["mods/quant.ew/files/system/gun_drops/" .. shot.projectile .. ".xml"] = true
-end
-
 -- What can be picked in the current offer, and the number of this offer.
 local offered
 local offered_number
+-- What was picked, while the player decides which wand they drop for it.
+local taken
 
 function module.get_class()
     return GlobalsGetValue(CLASS, "")
@@ -86,17 +88,22 @@ function module.on_should_send_updates()
     if module.get_class() ~= "" then
         rpc.set_class(module.get_class())
     end
+    drops.send_all()
 end
 
 function module.on_local_player_spawn(my_player)
     my_player.class = module.get_class()
+    drops.load()
 end
 
 ---- Choosing
 
-local function become_warrior(player)
-    if ctx.proxy_opt.game_mode == "shared_health" then
-        local amount = info.WARRIOR_HEALTH / 25
+local function add_class_stats(player, class)
+    local health = info.HEALTH[class] or 0
+    if health == 0 then -- luacheck: ignore
+        -- Nothing changes.
+    elseif ctx.proxy_opt.game_mode == "shared_health" then
+        local amount = health / 25
         if ctx.is_host then
             stats.add_shared_health(amount)
         else
@@ -104,17 +111,17 @@ local function become_warrior(player)
         end
     else
         local _, max_hp = util.get_ent_health(player)
-        stats.add_max_health(player, max_hp * info.WARRIOR_HEALTH / 100)
+        stats.add_max_health(player, max_hp * health / 100)
     end
-    stats.reduce_damage(player, info.WARRIOR_RESISTANCE)
+    if info.RESISTANCE[class] ~= nil then
+        stats.reduce_damage(player, info.RESISTANCE[class])
+    end
 end
 
 local function choose(player, class)
     GlobalsSetValue(CLASS, class.id)
     rpc.choose_class(class.id)
-    if class.id == "warrior" then
-        become_warrior(player)
-    end
+    add_class_stats(player, class.id)
     module.add_offer(0)
 end
 
@@ -123,16 +130,17 @@ function module.add_offer(stage)
     queue:add(stage)
 end
 
+-- Whether there is something that this player hasn't chosen yet.
+function module.is_choosing()
+    return module.get_class() == "" or queue:get() ~= nil
+end
+
 local function take(player, item)
-    if not wands.has_space(player) then
-        return false
-    end
     local x, y = EntityGetTransform(player)
     wands.give(player, item.create(x, y))
     for i, spell in ipairs(item.spells or {}) do
         CreateItemActionEntity(spell, x + i * 8 - 12, y - 8)
     end
-    return true
 end
 
 -- `player` is nil if they can't choose anything now.
@@ -156,14 +164,28 @@ local function update_menu(player)
     end
     if offered_number ~= number then
         offered_number = number
+        taken = nil
         offered = { items = items.roll(class, number, stage), cards = {} }
         for i, item in ipairs(offered.items) do
             offered.cards[i] = item.card
         end
     end
-    local picked = menu:draw("Choose your equipment", offered.cards, true)
-    if picked == "skip" or (picked ~= nil and take(player, offered.items[picked])) then
+    if taken == nil then
+        local picked = menu:draw("Choose your equipment", offered.cards, true)
+        if picked == "skip" then
+            queue:remove()
+        else
+            taken = offered.items[picked]
+        end
+        return
+    end
+    local result = wand_swap.make_space(menu, player)
+    if result == "ready" then
+        take(player, taken)
         queue:remove()
+    end
+    if result ~= nil then
+        taken = nil
     end
 end
 
@@ -188,9 +210,7 @@ local function get_growth(shooter, file)
     end
     local player_data = player_fns.get_player_data_by_local_entity_id(shooter)
     local class = player_data and player_data.class
-    if class == "gunner" and is_bullet[file] then
-        return info.GUN_GROWTH
-    elseif class == "mage" and not is_bullet[file] then
+    if class == "mage" and not gun_drops.is_bullet(file) then
         return info.SPELL_GROWTH
     end
 end
@@ -211,13 +231,15 @@ function module.on_projectile_fired_post(shooter, projectile)
     local growth = get_growth(shooter, EntityGetFilename(projectile))
     local component = EntityGetFirstComponentIncludingDisabled(projectile, "ProjectileComponent")
     if growth ~= nil and component ~= nil then
-        stats.multiply_damage(component, 1 + growth * stages.of_entity(shooter))
+        local level = summons.is_summon(shooter) and item_level.get(shooter) or 1
+        local strength = item_level.get_multiplier(level, info.STAFF_DAMAGE_GROWTH)
+        stats.multiply_damage(component, (1 + growth * stages.of_entity(shooter)) * strength)
     end
 end
 
 -- Called by entity_sync_helper on every game that sees the enemy die, while the entity is still there. Only the game
 -- that the enemy belongs to tells who has killed it.
-function module.enemy_died(entity, responsible)
+function module.enemy_died(entity, responsible, x, y, file)
     if not util.is_my_enemy(entity) or not EntityHasTag(entity, "enemy") then
         return
     end
@@ -225,16 +247,24 @@ function module.enemy_died(entity, responsible)
     if killer ~= nil and killer.class == "warrior" then
         rpc.warrior_kill(killer.peer_id)
     end
+    drops.enemy_died(entity, x, y, file)
 end
 
 function module.on_world_update()
     summons.update()
+    riding.update()
     melee.update()
     local player = player_fns.is_my_player_in_control() and ctx.my_player.entity or nil
     local class = module.get_class()
+    drops.update(player, class)
     magazines.reload_speed = class == "gunner" and info.GUNNER_RELOAD_SPEED or 1
-    if class == "mage" and player ~= nil and GameGetFrameNum() % CHECK_INTERVAL == 17 then
-        improve_wands(player)
+    if player ~= nil and GameGetFrameNum() % CHECK_INTERVAL == 17 then
+        for _, wand in ipairs(wands.get_all(player)) do
+            items.replace_element(wand)
+        end
+        if class == "mage" then
+            improve_wands(player)
+        end
     end
     warrior.update(class == "warrior" and player or nil)
     update_menu(player)

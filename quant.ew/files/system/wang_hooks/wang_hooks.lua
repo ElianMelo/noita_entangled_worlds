@@ -225,6 +225,17 @@ function module.on_late_init()
     end
 end
 
+-- Only one game fills a shop, the others have to put up its shelves too. See shop_shelves.lua.
+local TELL_ABOUT_SHELVES = [[
+local load_pixel_scene = LoadPixelScene
+function LoadPixelScene(materials, colors, x, y, ...)
+    load_pixel_scene(materials, colors, x, y, ...)
+    if materials == "data/biome_impl/temple/shop_second_row.png" then
+        CrossCall("ew_shop_shelf", x, y)
+    end
+end
+]]
+
 -- Runs a wang spawn fn if it wasn't called for these coordinates yet.
 local function run_spawn_fn(file, fn, x, y, w, h, is_open_path)
     local is_open_str = "false"
@@ -237,6 +248,7 @@ local function run_spawn_fn(file, fn, x, y, w, h, is_open_path)
             .. "dofile_once('"
             .. file
             .. "')\n"
+            .. (fn == "spawn_all_shopitems" and TELL_ABOUT_SHELVES or "")
             -- .. "print("..x..","..y..","..w..","..h..",'"..is_open_str.."')\n"
             .. fn
             .. "("

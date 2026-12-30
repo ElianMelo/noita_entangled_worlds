@@ -69,8 +69,14 @@ end
 
 local function call_minions(minions, arena, x, y)
     local called = GetValueInteger("called", 0)
-    -- The boss is one of them.
-    local alive = #(EntityGetInRadiusWithTag(x, y, places.WIDTH, "enemy") or {}) - 1
+    -- The boss is one of them. There can be others outside of the arena.
+    local alive = -1
+    for _, enemy in ipairs(EntityGetInRadiusWithTag(x, y, places.WIDTH, "enemy") or {}) do
+        local enemy_x, enemy_y = EntityGetTransform(enemy)
+        if places.get_arena_at(enemy_x, enemy_y) == arena then
+            alive = alive + 1
+        end
+    end
     local count = math.min(minions.count, minions.limit - alive, minions.total - called)
     local center_x, center_y = places.get_center(arena)
     for _ = 1, count do

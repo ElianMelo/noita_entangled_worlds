@@ -369,7 +369,11 @@ local function revive_in_revive_on_spot_mode(x, y)
     util.set_ent_health(ctx.my_player.entity, { revive_on_spot.get_revived_hp(max_hp), max_hp })
     -- Short protection, as whatever killed the player could still be there.
     do_switch_effect(true)
-    revive_on_spot.reset_progress()
+    revive_on_spot.on_revive()
+    revive_on_spot.settle(x, y, function()
+        -- The first one can be over if it took long to load.
+        do_switch_effect(true)
+    end)
 end
 
 local function no_notplayer()
@@ -658,16 +662,14 @@ function module.on_world_update()
         and EntityHasTag(ctx.my_player.entity, "ew_notplayer")
     then
         revive_on_spot.update_spectating()
-        revive_on_spot.update_marker_place()
-        local checkpoint_x, checkpoint_y = revive_on_spot.update_checkpoint()
-        if checkpoint_x ~= nil then
-            rpc.revive_message("at the Holy Mountain")
-            revive_in_revive_on_spot_mode(checkpoint_x, checkpoint_y)
-            revive_on_spot.prevent_falling(checkpoint_x, checkpoint_y)
-        elseif revive_on_spot.update_dead_player() then
+        if revive_on_spot.update_dead_player() then
             local x, y = EntityGetTransform(ctx.my_player.entity)
             rpc.revive_message()
             revive_on_spot.clear_revive_spot(x, y)
+            revive_in_revive_on_spot_mode(x, y)
+        elseif revive_on_spot.update_self_revive() then
+            local x, y, place = revive_on_spot.get_safe_point()
+            rpc.revive_message("at " .. place)
             revive_in_revive_on_spot_mode(x, y)
         end
     end
@@ -714,26 +716,38 @@ end
 -- Do not lose the game if there aren't any players alive from the start. (If alive players haven't connected yet)
 local gameover_primed = false
 
-local gameover_frame_check = 0
+-- In frames, since when nobody is alive. nil if somebody is.
+local all_dead_since
+
+local GAMEOVER_DELAY = 120
+-- The last living player can have lost the connection for a moment only, the run waits this long for them.
+local RECONNECT_DELAY = 900
+
+-- Nobody can come back without somebody who is alive and still in the game, the run ends then. This doesn't look at
+-- entities, those of players who are far away might not be there.
+local function is_anyone_alive(with_disconnected)
+    for _, player_data in pairs(ctx.players) do
+        if
+            (player_data.status == nil or player_data.status.is_alive)
+            and (with_disconnected or not player_data.dc)
+        then
+            return true
+        end
+    end
+    return false
+end
 
 function module.on_world_update_host()
     if GameGetFrameNum() % 60 == 15 then
-        local any_player_alive = false
-        for _, player_data in pairs(ctx.players) do
-            local is_alive = player_data.status.is_alive
-            if is_alive then
-                any_player_alive = true
-                break
-            end
-        end
+        local any_player_alive = is_anyone_alive()
         if not any_player_alive then
-            if gameover_frame_check == 0 then
-                gameover_frame_check = GameGetFrameNum() + 120
-            elseif gameover_frame_check <= GameGetFrameNum() then
+            all_dead_since = all_dead_since or GameGetFrameNum()
+            local delay = is_anyone_alive(true) and RECONNECT_DELAY or GAMEOVER_DELAY
+            if GameGetFrameNum() - all_dead_since >= delay then
                 gameover_primed = true
             end
         else
-            gameover_frame_check = 0
+            all_dead_since = nil
         end
         if gameover_primed and not any_player_alive then
             print("Triggering a game over")
@@ -815,13 +829,16 @@ function rpc.revive_message(where)
     GamePrint(full_msg)
 end
 
--- Revives the local player at this position, however they are waiting for it. Returns false if they aren't dead.
+-- Revives the local player, however they are waiting for it. Returns false if they aren't dead.
+-- It's at this position, but hearts never move in the "revive where you died" mode, players come back at theirs.
 local function revive_at(x, y)
     if not GameHasFlagRun("ew_flag_notplayer_active") or ctx.proxy_opt.perma_death then
         return false
     end
     if ctx.proxy_opt.revive_on_spot and EntityHasTag(ctx.my_player.entity, "ew_notplayer") then
+        x, y = EntityGetTransform(ctx.my_player.entity)
         rpc.revive_message()
+        revive_on_spot.clear_revive_spot(x, y)
         revive_in_revive_on_spot_mode(x, y)
     elseif ctx.proxy_opt.no_notplayer then
         rpc.revive_message()
@@ -841,6 +858,7 @@ ctx.cap.health = {
     --set_max_health = module.set_max_health,
     --inflict_damage = module.inflict_damage,
     revive_at = revive_at,
+    is_anyone_alive = is_anyone_alive,
     do_game_over = function(message)
         rpc.trigger_game_over(message)
     end,

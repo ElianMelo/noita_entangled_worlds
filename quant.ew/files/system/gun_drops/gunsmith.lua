@@ -1,9 +1,12 @@
--- A menu to buy attachments for the gun in your hand.
+-- A menu to buy more damage and attachments for the gun in your hand, or parts for your melee weapon or horse.
 -- Only the wallet of the local player is changed here, player_sync takes care of shared gold.
 
 local EZWand = dofile_once("mods/quant.ew/files/lib/EZWand.lua")
+local item_level = dofile_once("mods/quant.ew/files/core/item_level.lua")
+local stages = dofile_once("mods/quant.ew/files/core/stages.lua")
+local class_info = dofile_once("mods/quant.ew/files/system/classes/info.lua")
 local fitting = dofile_once("mods/quant.ew/files/system/gun_drops/fitting.lua")
-local parts = dofile_once("mods/quant.ew/files/system/gun_drops/parts.lua")
+local gun_kit = dofile_once("mods/quant.ew/files/system/gun_drops/parts.lua")
 
 local gunsmith = {}
 
@@ -12,10 +15,10 @@ local DEFAULT_KEY = 5 -- B
 -- How much of the price is returned when an attachment is removed.
 local REFUND = 0.5
 
-local WIDTH = 440
+local WIDTH = 490
 local HEIGHT = 208
 local LEFT_WIDTH = 112
-local CATEGORY_HEIGHT = 26
+local CATEGORY_HEIGHT = 24
 local ROW_HEIGHT = 23
 
 local WHITE = { 1, 1, 1 }
@@ -30,8 +33,18 @@ local gui = GuiCreate()
 
 local is_open = false
 local missing_frames = 0
-local selected = parts.CATEGORIES[1].id
-local was_hint_shown = false
+-- The first entry of the list, the others are categories of parts.
+local DAMAGE = "damage"
+-- Damage in the game's files is this much smaller than what players see.
+local HP = 25
+-- The furthest that this player has got. It stays with the world, going back up doesn't change it.
+local REACHED = "ew_reached_stage"
+local REACHED_INTERVAL = 60
+
+-- Id of the category that is shown.
+local selected = DAMAGE
+-- kit -> true
+local was_hint_shown = {}
 
 local function get_key()
     return tonumber(ModSettingGet("quant.ew.rebind_gunsmith") or DEFAULT_KEY) or DEFAULT_KEY
@@ -42,8 +55,11 @@ local function get_held_gun()
         return
     end
     local item = player_fns.get_active_held_item(ctx.my_player.entity)
-    if item ~= nil and item ~= 0 and EntityGetIsAlive(item) and fitting.is_customizable(item) then
-        return item
+    if item ~= nil and item ~= 0 and EntityGetIsAlive(item) then
+        local kit = fitting.get_kit(item)
+        if kit ~= nil then
+            return item, kit
+        end
     end
 end
 
@@ -90,6 +106,73 @@ local function remove(gun, attachment)
     CrossCall("ew_api_force_send_inventory")
 end
 
+---- More damage
+
+local function get_reached_stage()
+    return tonumber(GlobalsGetValue(REACHED, "0")) or 0
+end
+
+local function update_reached_stage()
+    if GameGetFrameNum() % REACHED_INTERVAL ~= 0 or not player_fns.is_my_player_in_control() then
+        return
+    end
+    local stage = stages.of_entity(ctx.my_player.entity)
+    if stage > get_reached_stage() then
+        GlobalsSetValue(REACHED, tostring(stage))
+    end
+end
+
+local function has_discount(kit)
+    return ctx.proxy_opt.classes and ctx.my_player.class == kit.CLASS
+end
+
+-- Returns nil if it already has the best level.
+local function get_level_price(kit, level)
+    local price = item_level.get_price(level)
+    if price ~= nil and has_discount(kit) then
+        price = math.floor(price * (1 - class_info.UPGRADE_DISCOUNT / 100) + 0.5)
+    end
+    return price
+end
+
+-- What players see. Elements and parts count, but not what depends on who is hit.
+local function get_damage(gun, state, level)
+    local percent = 0
+    for _, attachment in pairs(state.attachments) do
+        percent = percent + (attachment.info.effects.damage or 0)
+    end
+    for _, card in ipairs(fitting.get_cards(gun)) do
+        local element = gun_kit.get_element(card.id)
+        percent = percent + (element and element.effects.damage or 0)
+    end
+    local damage = state.kit.get_damage(state.core.id) * (1 + percent / 100)
+    return damage * item_level.get_multiplier(level) * HP
+end
+
+local function buy_level(gun)
+    local _, kit = fitting.get_core(gun)
+    local level = item_level.get(gun)
+    local price = get_level_price(kit, level)
+    if
+        price == nil
+        or level >= item_level.get_limit(get_reached_stage())
+        or get_wallet() == nil
+        or get_money() < price
+    then
+        return
+    end
+    pay(price)
+    item_level.set(gun, level + 1)
+    local wand = EZWand(gun)
+    local name = string.gsub(wand:GetName(), "Lv%.%d+", "Lv." .. level + 1)
+    wand:SetName(name, true)
+    local x, y = EntityGetTransform(ctx.my_player.entity)
+    GamePlaySound("data/audio/Desktop/event_cues.bank", "event_cues/goldnugget/create", x, y)
+    CrossCall("ew_api_force_send_inventory")
+end
+
+---- Window
+
 local last_id
 
 local function new_id()
@@ -117,16 +200,58 @@ local function draw_button_right(right, y, text, color)
     return draw_button(right - GuiGetTextDimensions(gui, text), y, text, color)
 end
 
-local function draw_categories(state, x, y)
-    for i, category in ipairs(parts.CATEGORIES) do
-        local row_y = y + (i - 1) * CATEGORY_HEIGHT
-        local is_selected = category.id == selected
-        if draw_button(x, row_y, (is_selected and "> " or "") .. category.name, is_selected and YELLOW or WHITE) then
-            selected = category.id
-        end
-        local installed = state.attachments[category.id]
-        draw_text(x + 6, row_y + 10, installed and installed.info.name or "empty", GRAY)
+local function draw_category(id, name, text, x, y)
+    local is_selected = id == selected
+    if draw_button(x, y, (is_selected and "> " or "") .. name, is_selected and YELLOW or WHITE) then
+        selected = id
     end
+    draw_text(x + 6, y + 10, text, GRAY)
+end
+
+local function draw_categories(state, level, x, y)
+    draw_category(DAMAGE, "Damage", "level " .. level, x, y)
+    for i, category in ipairs(state.kit.CATEGORIES) do
+        local installed = state.attachments[category.id]
+        local text = installed and installed.info.name or "empty"
+        draw_category(category.id, category.name, text, x, y + i * CATEGORY_HEIGHT)
+    end
+end
+
+-- Returns a function if something was clicked.
+local function draw_damage(gun, state, level, x, y, right)
+    local price = get_level_price(state.kit, level)
+    local limit = item_level.get_limit(get_reached_stage())
+    draw_text(x, y, string.format("Level %d: %.1f damage", level, get_damage(gun, state, level)), YELLOW)
+
+    y = y + ROW_HEIGHT
+    local clicked
+    if price == nil then
+        draw_text(x, y, "This is the best level.", WHITE)
+    else
+        draw_text(x, y, string.format("Level %d: %.1f damage", level + 1, get_damage(gun, state, level + 1)), WHITE)
+        if level >= limit then
+            draw_text_right(right, y, "Leave a Holy Mountain first", RED)
+        elseif get_money() < price then
+            draw_text_right(right, y, price .. " gold", RED)
+        elseif draw_button_right(right, y, "[Buy: " .. price .. " gold]", WHITE) then
+            clicked = buy_level
+        end
+    end
+
+    y = y + ROW_HEIGHT + 4
+    local growth = string.format("Every level adds %.0f%% of the damage of level 1.", item_level.GROWTH * 100)
+    local lines = {
+        growth .. " It can't be sold again.",
+        "You can go up to level " .. limit .. " now, and one further after every Holy Mountain.",
+        "Weapons that you find later start with higher levels, and have more slots.",
+    }
+    if has_discount(state.kit) then
+        table.insert(lines, "Your class pays " .. class_info.UPGRADE_DISCOUNT .. "% less for this.")
+    end
+    for i, line in ipairs(lines) do
+        draw_text(x, y + (i - 1) * 12, line, GRAY)
+    end
+    return clicked
 end
 
 -- Returns a function if something was clicked. The gun can't be changed while it's being drawn.
@@ -138,7 +263,7 @@ local function draw_attachment(state, attachment, x, y, right)
     local installed = state.attachments[attachment.category]
     local is_installed = installed ~= nil and installed.info.id == attachment.id
     draw_text(x, y, attachment.name .. " (" .. attachment.points .. " points)", is_installed and YELLOW or WHITE)
-    draw_text(x, y + 10, parts.describe(attachment, state.has_magazine == true), GRAY)
+    draw_text(x, y + 10, state.kit.describe(attachment), GRAY)
 
     if is_installed then
         if draw_button_right(right, y, "[Remove: get " .. get_refund(attachment) .. " gold]", WHITE) then
@@ -169,6 +294,11 @@ local function draw(gun)
     last_id = 0
     GuiOptionsAdd(gui, GUI_OPTION.NoPositionTween)
     local state = fitting.inspect(gun)
+    local level = item_level.get(gun)
+    -- Guns have other categories than melee weapons.
+    if selected ~= DAMAGE and state.kit.ATTACHMENTS[selected] == nil then
+        selected = DAMAGE
+    end
     local screen_w, screen_h = GuiGetScreenDimensions(gui)
     local width = math.min(WIDTH, screen_w - 16)
     local left, top = (screen_w - width) / 2, (screen_h - HEIGHT) / 2
@@ -181,17 +311,20 @@ local function draw(gun)
     local summary = string.format(
         "Points %d/%d   Slots %d/%d   Gold %d",
         state.points,
-        parts.POINTS,
+        state.kit.POINTS,
         used_slots,
         state.slots,
         get_money()
     )
     draw_text_right(right, top + 4, summary, WHITE)
 
-    draw_categories(state, left + 6, top + 22)
+    draw_categories(state, level, left + 6, top + 22)
 
     local clicked, clicked_attachment
-    for i, attachment in ipairs(parts.ATTACHMENTS[selected]) do
+    if selected == DAMAGE then
+        clicked = draw_damage(gun, state, level, left + LEFT_WIDTH, top + 22, right)
+    end
+    for i, attachment in ipairs(state.kit.ATTACHMENTS[selected] or {}) do
         local y = top + 22 + (i - 1) * ROW_HEIGHT
         local action = draw_attachment(state, attachment, left + LEFT_WIDTH, y, right)
         if action ~= nil then
@@ -199,7 +332,7 @@ local function draw(gun)
         end
     end
 
-    draw_text(left + 6, bottom - 13, "Each attachment takes one slot. Removing it returns half of its price.", GRAY)
+    draw_text(left + 6, bottom - 13, "Every part takes one slot. Removing it returns half of its price.", GRAY)
     if draw_button_right(right, bottom - 13, "[Close]", WHITE) then
         is_open = false
     end
@@ -211,12 +344,13 @@ end
 function gunsmith.update()
     -- Also removes what was shown before.
     GuiStartFrame(gui)
+    update_reached_stage()
     local key = get_key()
-    local gun = get_held_gun()
-    if gun ~= nil and not was_hint_shown then
-        was_hint_shown = true
-        local key_name = key == DEFAULT_KEY and "B" or "your gun attachments button"
-        GamePrint("Press " .. key_name .. " to buy attachments for your gun")
+    local gun, kit = get_held_gun()
+    if gun ~= nil and not was_hint_shown[kit] then
+        was_hint_shown[kit] = true
+        local key_name = key == DEFAULT_KEY and "B" or "your weapon parts button"
+        GamePrint("Press " .. key_name .. " to buy " .. kit.THING)
     end
     if ctx.is_texting or ctx.is_inventory_open then
         is_open = false
@@ -229,7 +363,7 @@ function gunsmith.update()
             is_open = true
             missing_frames = 0
         elseif player_fns.is_my_player_in_control() then
-            GamePrint("Take a gun from an enemy into your hand to buy attachments for it")
+            GamePrint("Take a gun, a melee weapon or a horse into your hand to improve it")
         end
     end
     if not is_open then

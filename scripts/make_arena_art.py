@@ -10,7 +10,7 @@ from PIL import Image
 
 ROOMS = Path("quant.ew/files/system/boss_arenas/rooms")
 # Same as in places.lua.
-WIDTH, HEIGHT, WALL = 640, 320, 40
+WIDTH, HEIGHT, WALL = 480, 336, 20
 
 # The game turns these colors into materials.
 AIR = (0x00, 0x00, 0x42)
@@ -19,13 +19,13 @@ BRICK = (0x78, 0x6C, 0x42)
 # Left edge, top edge and length of the platforms of every room. The other half is the same, but mirrored.
 FLOOR = HEIGHT - WALL
 PLATFORMS = [
-    [(110, FLOOR - 62, 100)],
-    [(90, FLOOR - 58, 80), (225, FLOOR - 112, 95)],
-    [(40, FLOOR - 70, 70), (170, FLOOR - 62, 80)],
-    [(120, FLOOR - 56, 60), (120, FLOOR - 118, 60), (270, FLOOR - 86, 50)],
-    [(40, FLOOR - 104, 90), (150, FLOOR - 54, 90)],
-    [(100, FLOOR - 64, 150)],
-    [(70, FLOOR - 54, 60), (160, FLOOR - 100, 60), (265, FLOOR - 60, 55)],
+    [(84, FLOOR - 62, 76)],
+    [(66, FLOOR - 58, 62), (170, FLOOR - 116, 70)],
+    [(20, FLOOR - 74, 60), (126, FLOOR - 62, 62)],
+    [(88, FLOOR - 56, 48), (88, FLOOR - 122, 48), (202, FLOOR - 88, 38)],
+    [(20, FLOOR - 108, 74), (110, FLOOR - 54, 70)],
+    [(74, FLOOR - 66, 112)],
+    [(50, FLOOR - 54, 46), (118, FLOOR - 104, 46), (198, FLOOR - 62, 42)],
 ]
 THICKNESS = 8
 
@@ -61,7 +61,7 @@ def make_background(number, tint):
             brick = tuple(int(c * shade) for c in (r, g, b))
             rectangle(image, max(0, left), row * 10, 19 - max(0, -left), 9, brick)
     # Pillars.
-    for x in range(100, WIDTH - 60, 148):
+    for x in range(68, WIDTH - 60, 110):
         for dx in range(16):
             light = 1.5 - abs(dx - 5) / 10
             rectangle(image, x + dx, WALL, 1, HEIGHT - 2 * WALL, tuple(int(c * light) for c in (r, g, b)))

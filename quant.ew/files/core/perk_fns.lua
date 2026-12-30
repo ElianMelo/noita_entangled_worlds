@@ -2,6 +2,8 @@ local function lazyload()
     dofile_once("data/scripts/perks/perk_list.lua")
 end
 
+local perk_removal = dofile_once("mods/quant.ew/files/core/perk_removal.lua")
+
 local perk_fns = {}
 
 -- Which perks we do not add to clients.
@@ -187,10 +189,27 @@ end
 
 local wait_for_globals
 
+-- They discarded a perk. Returns false if it isn't known how to take it away from them.
+local function remove_perks(entity, perk_info, old_count, perk_data)
+    if not perk_removal.is_possible(perk_info.id) then
+        return false
+    end
+    local counts = {}
+    for perk_id, count in pairs(perk_data) do
+        counts[perk_id] = count
+    end
+    for left = old_count - 1, perk_data[perk_info.id] or 0, -1 do
+        counts[perk_info.id] = left
+        perk_removal.remove_from(entity, perk_info, counts, perks_to_ignore[perk_info.id])
+    end
+    return true
+end
+
 function perk_fns.update_perks(perk_data, player_data)
     lazyload()
     local entity = player_data.entity
     local current_counts = util.get_ent_variable(entity, "ew_current_perks") or {}
+    local removed = {}
     for perk_id, count in pairs(perk_data) do
         local current = (current_counts[perk_id] or 0)
         local diff = count - current
@@ -200,7 +219,9 @@ function perk_fns.update_perks(perk_data, player_data)
                 print("Unknown perk id: " .. perk_id)
                 goto continue
             end
-            if diff > 0 then
+            if diff < 0 then
+                table.insert(removed, perk_info)
+            else
                 print("Player " .. player_data.name .. " got perk " .. GameTextGetTranslatedOrNot(perk_info.ui_name))
                 for i = current + 1, count do
                     if give_one_perk(entity, perk_info, i, false, player_data.peer_id) then
@@ -208,13 +229,28 @@ function perk_fns.update_perks(perk_data, player_data)
                     end
                 end
                 deal_with_globals(perk_id, count)
-            else
-                player_data.twwe = nil
-                wait_for_globals = GameGetFrameNum() + 60 * 60 * 20
-                EntityKill(entity)
             end
         end
         ::continue::
+    end
+    for perk_id, count in pairs(current_counts) do
+        local perk_info = perk_data[perk_id] == nil and count > 0 and get_perk_with_id(perk_list, perk_id)
+        if perk_info then
+            table.insert(removed, perk_info)
+        end
+    end
+    -- After the new ones, some of what perks change is calculated from all of them.
+    for _, perk_info in ipairs(removed) do
+        if perk_info.id == "EDIT_WANDS_EVERYWHERE" and (perk_data[perk_info.id] or 0) == 0 then
+            player_data.twwe = nil
+        end
+        if not remove_perks(entity, perk_info, current_counts[perk_info.id], perk_data) then
+            -- They get a new body with the perks that are left.
+            player_data.twwe = nil
+            wait_for_globals = GameGetFrameNum() + 60 * 60 * 20
+            EntityKill(entity)
+            return
+        end
     end
 
     util.set_ent_variable(entity, "ew_current_perks", perk_data)

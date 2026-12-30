@@ -1,0 +1,8 @@
+<!-- The one of the game does twice as much damage. -->
+<Entity>
+    <Base file="data/entities/projectiles/darkflame.xml">
+        <ProjectileComponent
+            damage="0.4">
+        </ProjectileComponent>
+    </Base>
+</Entity>

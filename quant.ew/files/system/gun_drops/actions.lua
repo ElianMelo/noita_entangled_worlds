@@ -4,13 +4,30 @@ local dir = "mods/quant.ew/files/system/gun_drops/"
 
 local parts = dofile_once(dir .. "parts.lua")
 
--- How much elements and attachments that were drawn before the shot change it. See part_actions.lua.
-local function total(effect)
-    local sum = 0
-    for _, effects in ipairs(parts.fitted) do
-        sum = sum + (effects[effect] or 0)
+local total = parts.total
+
+local DAMAGE_TYPES =
+    { "projectile", "melee", "electricity", "fire", "explosion", "ice", "slice", "healing", "curse", "drill" }
+
+-- Bonuses of the game's spells are the same for every bullet, so they would be far too much for fast guns.
+local function weaken_bonuses(shot)
+    local part = math.min(1, shot.damage / parts.FULL_BONUS_DAMAGE)
+    for _, damage_type in ipairs(DAMAGE_TYPES) do
+        local field = "damage_" .. damage_type .. "_add"
+        if c[field] ~= nil and c[field] > 0 then
+            c[field] = c[field] * part
+        end
     end
-    return sum
+end
+
+-- What elements add is a part of the damage of the shot.
+local function add_element_damage(shot)
+    for _, effects in ipairs(parts.fitted) do
+        for damage_type, amount in pairs(effects.typed_damage or {}) do
+            local field = "damage_" .. damage_type .. "_add"
+            c[field] = c[field] + amount * shot.damage
+        end
+    end
 end
 
 local function add_shot(shot)
@@ -31,6 +48,9 @@ local function add_shot(shot)
                 add_projectile(file)
             end
             c.spread_degrees = c.spread_degrees + shot.spread
+            weaken_bonuses(shot)
+            add_element_damage(shot)
+            parts.change_delay(shot.delay)
             if #parts.fitted == 0 then
                 return
             end
@@ -38,9 +58,6 @@ local function add_shot(shot)
             c.damage_critical_chance = c.damage_critical_chance + total("crit")
             c.damage_projectile_add = c.damage_projectile_add + shot.damage * total("damage") / 100
             c.speed_multiplier = c.speed_multiplier * (1 + total("speed") / 100)
-            local delay = 1 + total("delay") / 100
-            c.fire_rate_wait = math.floor(c.fire_rate_wait * delay + 0.5)
-            current_reload_time = math.floor(current_reload_time * delay + 0.5)
             -- The normal cost has already been taken.
             mana = math.max(0, mana - shot.mana * total("mana") / 100)
         end,

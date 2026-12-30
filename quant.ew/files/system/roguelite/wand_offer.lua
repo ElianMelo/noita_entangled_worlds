@@ -20,6 +20,8 @@ local menu = card_menu.new()
 
 local cards
 local cards_number
+-- Number of the card that was picked, while the player decides which wand they drop for it.
+local picked
 
 function offer.get_choices()
     return BASE_CHOICES + (ctx.proxy_opt.roguelite_offer_choices or 0)
@@ -95,6 +97,7 @@ function offer.update(player)
     end
     if cards_number ~= number then
         cards_number = number
+        picked = nil
         cards = {}
         for i = 1, offer.get_choices() do
             local wand = offer.create_wand(get_tier(stage), number, i)
@@ -102,17 +105,23 @@ function offer.update(player)
             EntityKill(wand.entity_id)
         end
     end
-    local picked = menu:draw("Choose a wand", cards, true)
     if picked == nil then
+        picked = menu:draw("Choose a wand", cards, true)
+        if picked == "skip" then
+            picked = nil
+            queue:remove()
+        end
         return
     end
-    if picked ~= "skip" then
-        if not wands.has_space(player) then
-            return
-        end
+    local wand_swap = dofile_once("mods/quant.ew/files/system/roguelite/wand_swap.lua")
+    local result = wand_swap.make_space(menu, player)
+    if result == "ready" then
         wands.give(player, offer.create_wand(get_tier(stage), number, picked).entity_id)
+        queue:remove()
     end
-    queue:remove()
+    if result ~= nil then
+        picked = nil
+    end
 end
 
 return offer

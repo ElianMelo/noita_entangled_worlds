@@ -102,30 +102,30 @@ Health-percent-lost-on-reviving = Percent of Max HP lost on reviving
 global_hp_loss = Lose HP globally
 local_health_alternate_dont_run = Reviving statue does not run
 revive_on_drop = Revive player anywhere when dropping heart
-revive_on_spot_desc = Dead players are revived where they died, once a living teammate has stood next to them for long enough. They return with the starting health, and don't lose any max health. If nobody can get to a heart, it moves to the closest teammate.
+revive_on_spot_desc = Dead players leave a heart where they died, and it never moves. A living teammate can revive them there by standing next to it for long enough. If nobody comes, they can come back by themselves after some time, at the last Holy Mountain they were in, or at the start. They return with the starting health, and don't lose any max health. This only works while another player is alive: when the last one dies, the run ends.
 revive_time = Seconds needed to revive
-revive_at_checkpoint = Revive automatically when a teammate enters the portal to a Holy Mountain
-revive_at_checkpoint_desc = Dead players come back next to that teammate right away, no matter how far away they died. Each Holy Mountain can do this once for each player.
+self_revive_time = Seconds until dead players can come back by themselves
+self_revive_time_desc = After this time they can press R to come back at the last Holy Mountain they were in, or at the start. This isn't possible during a boss fight, or when nobody else is alive. The key can be changed in the mod settings in Noita.
 gun_drops = Enemies with guns can drop them
-gun_drops_desc = Hiisi with rifles, shotguns and sniper rifles sometimes drop their weapon. It works like a wand, every shot uses mana.
+gun_drops_desc = Hiisi with guns sometimes drop them: rifles, shotguns, sniper rifles, pistols, SMGs and revolvers. Every gun has its own fire rate and a magazine, press R to reload. Guns that drop later do more damage. They only take spells that change shots. With classes on, they leave drop bags instead of guns.
 gun_drop_chance = Drop chance
-mage_with_a_gun = Mage with a gun
-mage_with_a_gun_desc = Dropped guns get 3 to 8 slots, a random skin, and regular shots or one of 13 elements, like fire, electricity or black holes. Press B with a gun in your hand to buy attachments for it with gold. The key can be changed in the mod settings in Noita.
+pets = Pets
+pets_desc = Every player has a horse that follows them, and flies when it can't walk. It's only for looks. Press P to hide or call yours. The key can be changed in the mod settings in Noita.
 drop_gold = Allow dropping gold for teammates
 drop_gold_desc = Press H to drop 10 gold, or hold it to drop more. Whoever touches the gold first gets it. The key can be changed in the mod settings in Noita.
 custom_potions = Custom potions
 custom_potions_desc = Adds two new liquids to random potions. Jumpscare: whoever touches it gets a scary face with a loud noise. Heal: restores the health of whoever touches it.
 custom_potion_chance = Chance of random potions being custom
 classes = Classes
-classes_desc = At the start of a run everyone picks a class, and is then offered only things made for it. Warrior: eight types of melee weapons, a dash (Q), much more health and less damage taken. Mage: stronger wands and spells. Gunner: guns, and attachments for them. Summoner: staffs that call creatures to fight for you. Perks in Holy Mountains are also picked for your class. The class can't be changed during the run.
+classes_desc = At the start of a run everyone picks a class, and is then offered only things made for it. Warrior: eight types of melee weapons that also break blocks, parts for them (B), a dash (Q), much more health and less damage taken. Attacks use stamina. Mage: stronger wands and spells. Gunner: guns with elements like fire, electricity or black holes, skins, and attachments for them. Summoner: staffs that call creatures to fight for you. Horse tamer: six breeds of horses to ride, they trample enemies, and nothing can hurt you during their charge. Weapons do little damage at first, buy more damage and parts for them (B). Other spells in melee weapons, staffs and horses are cast by every hit. Perks in Holy Mountains are also picked for your class. Enemies leave drop bags with something for the class of whoever opens them. The class can't be changed during the run.
+class_drop_chance = Chance of enemies leaving a drop bag
+class_drop_chance_desc = There is only one bag for the whole team, and whoever opens it gets something for their class: a melee weapon, a staff, a wand, a spell, a horse or a gun. It can be thrown to a teammate. Strong enemies leave bags twice as often, bosses always. Enemies with guns use the drop chance of guns if that is higher.
 boss_arenas = Boss arenas
-boss_arenas_desc = Every level gets a gate to a boss arena, close to the portal to the Holy Mountain. The fight starts when all living players stand at the gate. Bosses get stronger with every level and with more players. Beating one gives everyone gold and a new item to choose, and revives those who died. You can skip the arenas.
+boss_arenas_desc = Every level gets a gate to a boss arena, close to the portal to the Holy Mountain. One player at the gate is enough to start the fight, all living players are pulled into the arena. Bosses get stronger with every level and with more players. Beating one gives everyone gold and a new item to choose, and revives those who died. You can skip the arenas.
 sell_items = Allow selling items and potions
 sell_items_desc = Hold G for a second to sell the wand, potion or item in your hand for gold. The key can be changed in the mod settings in Noita.
 sell_price_percent = Sell price
 sell_price_percent_desc = How much of its value an item is sold for. Potions are worth less when they aren't full.
-revive_in_safe_room = Allow reviving inside of Holy Mountains
-revive_in_safe_room_desc = Hearts of dead players move to a teammate who is inside of a Holy Mountain, and work there the same way: stand next to one to revive the player.
 starting_health = Starting health
 starting_health_desc = Only applies to new runs. With shared health, this is the health for the first player, and "Health per player" is added for everyone else.
 no_material_damage = No material damage
@@ -341,10 +341,10 @@ tree_extra_perk_effect = +{ $v } { $v ->
    *[other] perks
 } to choose from
 tree_start_perk = Blessed
-tree_start_perk_desc = Everyone starts with random perks.
-tree_start_perk_effect = { $v } { $v ->
-    [one] perk
-   *[other] perks
+tree_start_perk_desc = Every player can pick one of three perks at the start of a run.
+tree_start_perk_effect = pick 1 of 3 perks{ $v ->
+    [one] {""}
+   *[other] , { $v } times
 }
 tree_coin_gain = Greed
 tree_coin_gain_desc = Everything gives more coins for this tree.

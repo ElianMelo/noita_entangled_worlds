@@ -27,7 +27,7 @@ ELEMENTS = {
     "poison": ("d6ff8a", "7ccf3c", "3a7a2a"),
     "fire": ("ffe680", "ff8a30", "c0321c"),
     "ice": ("f0ffff", "86dcf5", "3a86c0"),
-    "explosive": ("ffd9a0", "e0522c", "5a1d1a"),
+    "shockwave": ("fff0d0", "e8a860", "8a4a3a"),
     "electric": ("ffffff", "8fb8ff", "3a4fe0"),
     "water": ("c4f0ff", "3f9be8", "1c4fa8"),
     "nature": ("d8f59a", "4fa64a", "5a3f22"),
@@ -113,6 +113,27 @@ STAFFS = {
     "healer": ("d0ffd8", "58e07c", "1f8a48"),
     "skull": ("f0c8ff", "a050e0", "501c86"),
 }
+
+# Enemies leave it behind, the rope is golden.
+BAG = """
+.....oooooo.....
+....oLLMMDDo....
+.....oLMMDo.....
+....oGGGGggGG...
+.....oLMMDo.G...
+....oLLMMMDoG...
+...oLLMMMMMDo...
+..oLLMMMMMMMDo..
+.oLLMMMGGMMMMDo.
+.oLMMMGMMGMMMDo.
+oLLMMMMMGMMMMDDo
+oLMMMMMGMMMMMDDo
+oLMMMMMMMMMMMDDo
+oMMMMMMGMMMMDDDo
+.oDMMMMMMMMDDDo.
+..oooooooooooo..
+"""
+BAG_COLORS = {"o": "2a1a12", "L": "c98a52", "M": "a0683a", "D": "6e4426", "G": "ffd45e", "g": "c8902c"}
 
 SPRITE = """<Sprite
     filename="mods/quant.ew/files/system/classes/{name}.png"
@@ -307,7 +328,18 @@ def make_staff(name):
     save(image, f"staff_{name}", 7, MIDDLE)
 
 
+def make_bag():
+    rows = BAG.strip().splitlines()
+    image = Image.new("RGBA", (len(rows[0]), len(rows)))
+    for y, row in enumerate(rows):
+        for x, letter in enumerate(row):
+            if letter != ".":
+                image.putpixel((x, y), rgb(BAG_COLORS[letter]))
+    image.save(CLASSES / "bag.png")
+
+
 if __name__ == "__main__":
+    make_bag()
     for folder in ("icons", "weapons/large", "weapons/trails"):
         (CLASSES / folder).mkdir(parents=True, exist_ok=True)
     for element_name in ELEMENTS:

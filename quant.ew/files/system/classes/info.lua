@@ -12,9 +12,10 @@ info.CLASSES = {
         image = dir .. "weapons/sword.png",
         lines = {
             "Fights up close with eight types of weapons.",
-            "+50% max health, -25% damage taken",
+            "+50% max health, -25% damage taken, +40% stamina",
             "Dashes through danger (Q)",
             "Every hit builds up fury, kills heal",
+            "More damage costs 25% less for melee weapons",
         },
     },
     {
@@ -34,7 +35,7 @@ info.CLASSES = {
         lines = {
             "Uses guns, and can buy attachments for them.",
             "40% faster reload",
-            "Gun damage grows with every level",
+            "More damage costs 25% less for guns",
         },
     },
     {
@@ -47,6 +48,17 @@ info.CLASSES = {
             "Creatures get stronger with every level",
         },
     },
+    {
+        id = "tamer",
+        name = "Horse tamer",
+        image = dir .. "horses/items/mustang.png",
+        lines = {
+            "Rides six breeds of horses over enemies.",
+            "+25% max health, +30% stamina, rides 15% faster",
+            "Nothing hurts you while your horse charges",
+            "More damage costs 25% less for horses",
+        },
+    },
 }
 
 function info.get_class(id)
@@ -57,8 +69,9 @@ function info.get_class(id)
     end
 end
 
-info.WARRIOR_HEALTH = 50
-info.WARRIOR_RESISTANCE = 25
+-- In percent.
+info.HEALTH = { warrior = 50, tamer = 25 }
+info.RESISTANCE = { warrior = 25 }
 -- Percent of max health for every kill.
 info.KILL_HEAL = 3
 -- Every hit adds this many percent damage, up to the maximum amount of hits. It ends if there is no hit for a while.
@@ -69,21 +82,37 @@ info.FURY_FRAMES = 240
 info.DASH_FRAMES = 9
 info.DASH_COOLDOWN = 150
 info.DASH_SPEED = 430
+-- Attacks of melee weapons and horses use it, see stamina.lua. Everyone has this much, some classes have more.
+info.STAMINA = 100
+info.MORE_STAMINA = { warrior = 40, tamer = 30 }
+-- It comes back after this many frames without an attack, by this much per frame.
+info.STAMINA_WAIT = 25
+info.STAMINA_REGENERATION = 0.8
+-- Whoever has used all of it has to wait until there is this much again.
+info.STAMINA_RECOVERED = 40
 info.MAGE_MANA = 25
 info.GUNNER_RELOAD_SPEED = 1.4
+info.TAMER_SPEED = 1.15
 
--- How much more damage they do for every level that was left behind.
-info.MELEE_GROWTH = 0.35
+-- How much more damage they do for every level that was left behind. Guns, melee weapons and horses don't get better by
+-- themselves, more damage has to be bought for them, see core/item_level.lua.
 info.SPELL_GROWTH = 0.12
-info.GUN_GROWTH = 0.2
-info.SUMMON_GROWTH = 0.35
+info.SUMMON_GROWTH = 0.12
+-- How much more damage and health creatures have for every level of the staff.
+info.STAFF_DAMAGE_GROWTH = 0.15
+info.STAFF_HEALTH_GROWTH = 0.3
+-- How much less more damage costs, for the weapons that were made for the class. In percent.
+info.UPGRADE_DISCOUNT = 25
 -- Same for the health of creatures.
-info.SUMMON_HEALTH_GROWTH = 0.6
+info.SUMMON_HEALTH_GROWTH = 0.18
 
 -- Weapons of warriors, melee.lua has how each type of `attack` works. All of them can have an element, see
 -- gun_drops/elements.lua.
 --   reach: in pixels. The tip of the picture is always exactly there, so everything it touches is hit.
 --   delay: frames until the next attack
+--   damage: of weapons of the first level
+--   stamina: what an attack costs. For the flail and the yoyo it's for every frame, `throw_stamina` is for throwing it
+--   dig: how large the holes are that it makes in blocks, in pixels
 --   grip, picture_length: where the hand is in the picture, and how much of it is in front of the hand
 --   arm: how far away from the player it's held when it's swung, or thrust out completely
 --   width: how far to each side of its middle it hits
@@ -99,7 +128,9 @@ info.WEAPONS = {
         name = "broadsword",
         attack = "combo",
         damage_type = "DAMAGE_SLICE",
-        damage = 0.5,
+        damage = 0.14,
+        stamina = 11,
+        dig = 5,
         reach = 52,
         delay = 18,
         knockback = 70,
@@ -117,7 +148,9 @@ info.WEAPONS = {
         name = "dagger",
         attack = "stab",
         damage_type = "DAMAGE_SLICE",
-        damage = 0.28,
+        damage = 0.075,
+        stamina = 5.5,
+        dig = 3,
         reach = 36,
         delay = 9,
         knockback = 15,
@@ -135,7 +168,9 @@ info.WEAPONS = {
         name = "spear",
         attack = "thrust",
         damage_type = "DAMAGE_SLICE",
-        damage = 0.55,
+        damage = 0.16,
+        stamina = 13,
+        dig = 4,
         reach = 84,
         delay = 22,
         knockback = 90,
@@ -152,7 +187,9 @@ info.WEAPONS = {
         name = "greataxe",
         attack = "whirl",
         damage_type = "DAMAGE_SLICE",
-        damage = 1,
+        damage = 0.275,
+        stamina = 22,
+        dig = 7,
         reach = 54,
         delay = 36,
         knockback = 110,
@@ -170,7 +207,9 @@ info.WEAPONS = {
         name = "war hammer",
         attack = "smash",
         damage_type = "DAMAGE_MELEE",
-        damage = 2.4,
+        damage = 0.65,
+        stamina = 30,
+        dig = 7,
         reach = 52,
         delay = 24,
         knockback = 190,
@@ -192,7 +231,10 @@ info.WEAPONS = {
         name = "flail",
         attack = "flail",
         damage_type = "DAMAGE_MELEE",
-        damage = 0.65,
+        damage = 0.18,
+        stamina = 0.35,
+        throw_stamina = 12,
+        dig = 5,
         reach = 36,
         delay = 12,
         knockback = 80,
@@ -211,7 +253,9 @@ info.WEAPONS = {
         name = "boomerang",
         attack = "boomerang",
         damage_type = "DAMAGE_PROJECTILE",
-        damage = 0.5,
+        damage = 0.15,
+        stamina = 15,
+        dig = 4,
         reach = 140,
         delay = 10,
         knockback = 50,
@@ -227,7 +271,9 @@ info.WEAPONS = {
         name = "yoyo",
         attack = "yoyo",
         damage_type = "DAMAGE_PROJECTILE",
-        damage = 0.34,
+        damage = 0.095,
+        stamina = 0.3,
+        dig = 3,
         reach = 95,
         delay = 14,
         knockback = 25,
@@ -241,11 +287,151 @@ info.WEAPONS = {
     },
 }
 
+-- Horses are items like weapons: whoever holds one rides it, and an attack is a charge. Values are the same as for
+-- weapons where they have the same name. See riding.lua and `charge` in melee.lua.
+--   reach: how far it charges
+--   charge_speed: in pixels per second
+--   trample: part of the damage when it only runs over somebody
+--   speed, jump, fly: how fast it runs, how high it jumps and how fast it flies up, compared to walking
+--   is_free: can charge in all directions, the others can only do it almost straight ahead
+--   heal: percent of max health that the rider gets for everyone who is hit by a charge
+--   flames: charges leave flames behind, they do this part of the damage and only hurt enemies
+info.HORSES = {
+    {
+        id = "EW_HORSE_MUSTANG",
+        file = "mustang",
+        name = "mustang",
+        attack = "charge",
+        damage_type = "DAMAGE_MELEE",
+        damage = 0.21,
+        stamina = 16,
+        dig = 5,
+        reach = 95,
+        charge_speed = 400,
+        delay = 40,
+        knockback = 120,
+        trample = 0.4,
+        speed = 1.35,
+        jump = 1.15,
+        fly = 1,
+        width = 8,
+        lines = { "Good at everything", "Charges use little stamina" },
+    },
+    {
+        id = "EW_HORSE_DRAFT",
+        file = "draft",
+        name = "draft horse",
+        attack = "charge",
+        damage_type = "DAMAGE_MELEE",
+        damage = 0.34,
+        stamina = 24,
+        dig = 9,
+        reach = 80,
+        charge_speed = 330,
+        delay = 52,
+        knockback = 220,
+        trample = 0.45,
+        speed = 1.15,
+        jump = 1.05,
+        fly = 1,
+        width = 8,
+        lines = { "Slow, but hits very hard", "Breaks through walls" },
+    },
+    {
+        id = "EW_HORSE_RACEHORSE",
+        file = "racehorse",
+        name = "racehorse",
+        attack = "charge",
+        damage_type = "DAMAGE_MELEE",
+        damage = 0.18,
+        stamina = 19,
+        dig = 4,
+        reach = 150,
+        charge_speed = 540,
+        delay = 38,
+        knockback = 70,
+        crit = 5,
+        trample = 0.5,
+        speed = 1.6,
+        jump = 1.2,
+        fly = 1,
+        width = 8,
+        lines = { "The fastest one", "Charges very far" },
+    },
+    {
+        id = "EW_HORSE_PEGASUS",
+        file = "pegasus",
+        name = "pegasus",
+        attack = "charge",
+        damage_type = "DAMAGE_MELEE",
+        damage = 0.18,
+        stamina = 18,
+        dig = 4,
+        reach = 110,
+        charge_speed = 430,
+        delay = 38,
+        knockback = 90,
+        trample = 0.4,
+        speed = 1.3,
+        jump = 1.3,
+        fly = 1.45,
+        width = 8,
+        is_free = true,
+        lines = { "Charges in every direction", "Flies much faster" },
+    },
+    {
+        id = "EW_HORSE_NIGHTMARE",
+        file = "nightmare",
+        name = "nightmare",
+        attack = "charge",
+        damage_type = "DAMAGE_CURSE",
+        damage = 0.17,
+        stamina = 20,
+        dig = 5,
+        reach = 105,
+        charge_speed = 420,
+        delay = 44,
+        knockback = 60,
+        trample = 0.45,
+        speed = 1.35,
+        jump = 1.15,
+        fly = 1,
+        width = 8,
+        flames = 0.35,
+        lines = { "Charges leave dark flames behind", "They only burn enemies" },
+    },
+    {
+        id = "EW_HORSE_UNICORN",
+        file = "unicorn",
+        name = "unicorn",
+        attack = "charge",
+        damage_type = "DAMAGE_MELEE",
+        damage = 0.165,
+        stamina = 18,
+        dig = 4,
+        reach = 100,
+        charge_speed = 410,
+        delay = 42,
+        knockback = 80,
+        crit = 15,
+        trample = 0.4,
+        speed = 1.3,
+        jump = 1.2,
+        fly = 1,
+        width = 8,
+        heal = 1.5,
+        lines = { "Heals you when a charge hits", "Often lands critical hits" },
+    },
+}
+
+-- Attacks can't take less time than this part of `delay`.
+info.MIN_DELAY = 0.55
+
 -- Pictures for attacks are twice as large as the ones in the inventory. The rest depends on the reach.
 info.LARGE = 2
-for _, weapon in ipairs(info.WEAPONS) do
+function info.get_scale(weapon)
     if weapon.arm ~= nil then
-        weapon.scale = (weapon.reach - weapon.arm) / (weapon.picture_length * info.LARGE)
+        return (weapon.reach - weapon.arm) / (weapon.picture_length * info.LARGE)
     end
 end
 
@@ -256,16 +442,33 @@ info.HEADS = { flail_head = 9, boomerang = 13, yoyo = 7 }
 info.TRAIL_SIZE = 48
 info.TRAIL_SPANS = { 25, 50, 75 }
 
-function info.get_weapon(id)
-    for _, weapon in ipairs(info.WEAPONS) do
-        if weapon.id == id then
-            return weapon
+local function find(list, id)
+    for _, thing in ipairs(list) do
+        if thing.id == id then
+            return thing
         end
     end
 end
 
+function info.get_horse(id)
+    return find(info.HORSES, id)
+end
+
+function info.is_melee_weapon(id)
+    return find(info.WEAPONS, id) ~= nil
+end
+
+-- Everything that attacks with melee.lua, also horses.
+function info.get_weapon(id)
+    return find(info.WEAPONS, id) or info.get_horse(id)
+end
+
 function info.get_blade_file(weapon)
     return dir .. "blades/" .. weapon.file .. ".xml"
+end
+
+function info.get_horse_image(horse, element)
+    return dir .. "horses/items/" .. horse.file .. (element and "_" .. element.file or "") .. ".png"
 end
 
 -- There is a picture of everything for every element.
@@ -275,12 +478,18 @@ end
 
 -- All creatures of one summoner together can't cost more points than this, the oldest ones leave if they do.
 info.SUMMON_POINTS = 12
+-- Hits of creatures cast the other spells of their staff, see on_hit.lua. Every creature has its own mana for that,
+-- this is how much there is and how much comes back per second. Both grow with the level of the staff.
+info.SUMMON_MANA = 60
+info.SUMMON_MANA_CHARGE = 12
 
+-- `sprite` is what the game's creature looks like, outlines.lua draws a line around it.
 info.SUMMONS = {
     {
         id = "EW_SUMMON_WOLF",
         file = "wolf",
         icon = "data/ui_gfx/animal_icons/wolf.png",
+        sprite = "data/enemies_gfx/wolf.xml",
         name = "Staff of wolves",
         creature = "Wolf",
         text = "Fast, bites enemies",
@@ -291,6 +500,7 @@ info.SUMMONS = {
         id = "EW_SUMMON_GUARD",
         file = "guard",
         icon = "data/ui_gfx/animal_icons/shotgunner_weak.png",
+        sprite = "data/enemies_gfx/shotgunner_weak.xml",
         name = "Staff of guards",
         creature = "Hiisi guard",
         text = "Has a shotgun",
@@ -301,6 +511,7 @@ info.SUMMONS = {
         id = "EW_SUMMON_RIFLEMAN",
         file = "rifleman",
         icon = "data/ui_gfx/animal_icons/scavenger_smg.png",
+        sprite = "data/enemies_gfx/scavenger_smg.xml",
         name = "Staff of riflemen",
         creature = "Hiisi rifleman",
         text = "Flies, and shoots from far away",
@@ -311,9 +522,11 @@ info.SUMMONS = {
         id = "EW_SUMMON_HEALER",
         file = "healer",
         icon = "data/ui_gfx/animal_icons/scavenger_heal.png",
+        sprite = "data/enemies_gfx/scavenger_heal.xml",
         name = "Staff of healing",
         creature = "Hiisi healer",
         text = "Heals the team, doesn't fight",
+        is_peaceful = true,
         points = 6,
         mana = 110,
     },
@@ -321,6 +534,7 @@ info.SUMMONS = {
         id = "EW_SUMMON_SKULL",
         file = "skull",
         icon = "data/ui_gfx/animal_icons/skullfly.png",
+        sprite = "data/enemies_gfx/skullfly.xml",
         name = "Staff of skulls",
         creature = "Flying skull",
         text = "Strong, burns with dark flames",
@@ -328,6 +542,10 @@ info.SUMMONS = {
         mana = 120,
     },
 }
+
+function info.get_summon(id)
+    return find(info.SUMMONS, id)
+end
 
 function info.get_orb_file(summon)
     return dir .. "summons/" .. summon.file .. "_orb.xml"
@@ -393,6 +611,18 @@ info.PERKS = {
         "PLAGUE_RATS",
         "VOMIT_RATS",
         "REVENGE_RATS",
+        "EXTRA_MANA",
+        "MANA_FROM_KILLS",
+    },
+    tamer = {
+        "VAMPIRISM",
+        "PROTECTION_MELEE",
+        "CONTACT_DAMAGE",
+        "NO_MORE_KNOCKBACK",
+        "STAINLESS_ARMOUR",
+        "SAVING_GRACE",
+        "CRITICAL_HIT",
+        "FASTER_WANDS",
         "EXTRA_MANA",
         "MANA_FROM_KILLS",
     },

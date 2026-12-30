@@ -1,10 +1,99 @@
-## Noita Entangled Worlds v1.6.809 (custom build)
+## Noita Entangled Worlds v1.6.810 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**Reviving, in the "Local health, revive where you died" mode:**
+
+- **Hearts never move anymore.** Your heart stays where you died, and a living teammate can revive you there as before. Hearts don't follow teammates to Holy Mountains or through portals now, which was where they got stuck.
+- **Come back by yourself**: if nobody has revived you after 30 seconds, press **R** (A on a gamepad) to come back at the last Holy Mountain you were in, or at the start of the world. The host can change the time, and the key can be changed in the mod settings in Noita.
+- This isn't possible during a boss fight, but winning the fight revives everyone.
+- Both only work while another player is alive. When the last living player dies, nobody can come back and the run ends, like before. If you play alone, dying ends the run.
+- Players who left or lost the connection don't count as alive. If the last living player loses the connection, the run waits 15 seconds for them.
+- After every revive you are held in place until the world around you is there, and never come back inside of a wall.
+
+**Drop bags, with classes on:**
+
+- Enemies leave a **bag** instead of a finished weapon. There is only one for the whole team: whoever opens it first gets what's inside, and **it's always something for their class**.
+- Press the button for picking up items to open it. If you already carry four wands, the weapon lies on the ground.
+- You can still throw any weapon to a teammate.
+- The chance is 12%, strong enemies leave them twice as often, bosses always. Enemies with guns use the drop chance of guns, 30%. The host can change both.
+
+**"Mage with a gun" is part of the classes now:**
+
+- The option is gone. With classes on, guns have elements, skins, slots and attachments. With classes off, enemies drop simple guns like in v1.6.805.
+
+**New class: Horse tamer:**
+
+- You ride whatever horse you hold in your hand. Click to charge. You run over everyone in your way, and **nothing can hurt you during a charge**. Enemies are also trampled while you ride through them, with less damage.
+- There are six breeds, found and dropped like the weapons of other classes:
+  - **Mustang**: good at everything.
+  - **Draft horse**: slow, but hits hardest and breaks the most rock.
+  - **Racehorse**: the fastest one, with the longest charge.
+  - **Pegasus**: jumps and flies better, and charges in every direction.
+  - **Nightmare**: leaves flames behind that only burn enemies.
+  - **Unicorn**: every enemy it hits during a charge heals you.
+- The class has 25% more health and 30% more stamina, and rides 15% faster.
+- Horses can have the same elements as melee weapons, and wear a blanket in its color. Press **B** to buy horseshoes, saddles, bridles, barding, manes and charms, there are 20.
+
+**Spells on hits:**
+
+- **Other spells in melee weapons, staffs and horses are cast by every hit** now: a sword swing, every touch of the yoyo, a bite of your wolf, or running somebody over. They fly on from the enemy that was hit and use mana. Before, they were cast one after another like in a wand.
+- Spells that change shots make the hits themselves stronger.
+
+**Upgrade tree:**
+
+- **Blessed**: every player picks 1 of 3 perks instead of getting random ones, or discards all three. With classes on, there are no perks that were made for another class.
+- **Discarding perks**: open your inventory and press **[Discard perks]** at the bottom to get rid of a perk you have. This works for 80 perks. It doesn't for those that only give something once, like extra health, and those that the whole team shares.
+
+**Fixes:**
+
+- **Shops in Holy Mountains** have all of their shelves again, so the things for sale don't lie on the floor in a pile.
+- **Explosive melee weapons are gone**, as they hurt their owner more than enemies. The new element is **Shockwave**: every hit also damages the enemies around whoever was hit and throws them back, and never hurts players. Explosive weapons you already have turn into it. Guns can still be explosive.
+
+**Pets:**
+
+- Every player has a horse that follows them. It walks and runs, and grows wings when it can't get to you on the ground. There are six coats.
+- Press **P** to hide or call yours. The host can turn pets off in the game settings. The key can be changed in the mod settings in Noita.
+
+**Guns:**
+
+- **All guns have a magazine now**, also the rifle, the shotgun and the sniper rifle. Press **R** to reload.
+- **Every gun shoots in its own way**: the rifle fires bursts of three, the SMG sprays, the pistol and the revolver shoot once per click, the shotgun loads its shells one by one, and the sniper rifle has one strong shot at a time.
+- **Guns stay what they are**: guns only take spells that change shots. Shots of other guns and other projectiles can't be put into them anymore.
+- Spells and attachments can't make fast guns extremely strong anymore.
+
+**Levels and damage:**
+
+- **Guns, melee weapons and horses do much less damage** than in v1.6.809, and it doesn't grow by itself anymore. How strong yours gets depends on what you put into it: levels, parts, elements and spells.
+- **Buy more damage**: press **B** with the weapon in your hand and choose **Damage**. Every level adds 40% of the damage it had at level 1. The first one costs 150 gold, and each one costs more than the one before.
+- You can go up to level 2 at first, and one level further after every Holy Mountain. The best level is 10. Gold spent on levels doesn't come back.
+- Weapons that you find later start with a somewhat higher level, and have more slots.
+- **Classes pay 25% less for levels**: warriors for melee weapons, gunners for guns, and horse tamers for horses.
+- **Attachments and parts cost twice as much**. Removing one still returns half of its price.
+- **Summoned creatures** do about half of the damage too. Staffs can't be improved in the shop, better ones are found later.
+
+**Melee weapons:**
+
+- **Stamina**: attacks use it, the bar is below you. It comes back when you stop for a moment. If you use all of it, you have to catch your breath. Warriors have 40% more.
+- **They break blocks** where they hit them. Heavy weapons make larger holes.
+- **Parts**: press **B** with a melee weapon in your hand to buy blades, edges, guards, handles, pommels and runes with gold. There are 23, with the same rules as attachments of guns.
+
+**Drops and summoned creatures:**
+
+- Enemies leave drop bags, see above.
+- Summoned creatures have a **green outline**, so you can tell them apart from enemies.
+
+**Boss arenas:**
+
+- **They work now**: arenas are carved into the rock next to the Holy Mountain, instead of being far away in the sky. If one doesn't load, you are brought back to where you were.
+- **One player at the gate is enough** to start the fight, after four seconds. All living players are pulled in, and get back to where they were after it.
+- If you already carry four wands when you choose your reward, you can pick which one to drop for it.
+
+## Added in v1.6.809
 
 **Classes (optional, off by default):**
 
@@ -37,13 +126,12 @@ Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_ent
 **Boss arenas (optional, off by default):**
 
 - The host turns on **Boss arenas** in the game settings. Every level then has a red gate next to the portal to the Holy Mountain.
-- The fight starts when all living players stand at the gate for three seconds. There are seven bosses, and they are stronger with more players.
+- There are seven bosses, and they are stronger with more players.
 - Beating one gives everyone gold and a new item to choose, and revives those who died. You can also skip the arenas.
 
 **New guns:**
 
-- Hiisi can also drop a **pistol**, an **SMG** and a **revolver**. They shoot faster for less mana, but have to be reloaded.
-- Press **R** to reload. The pistol and the SMG also reload when they are empty, the revolver doesn't. The key can be changed in the mod settings in Noita.
+- Hiisi can also drop a **pistol**, an **SMG** and a **revolver**. The revolver only reloads when you press **R**, the others also when they are empty. The key can be changed in the mod settings in Noita.
 
 **Other changes:**
 

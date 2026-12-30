@@ -1,0 +1,7 @@
+<Sprite filename="mods/quant.ew/files/system/classes/horses/blanket.png" offset_x="21" offset_y="28" default_animation="stand">
+    <RectAnimation name="stand" pos_x="0" pos_y="0" frame_count="6" frame_width="47" frame_height="33" frame_wait="0.32" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="walk" pos_x="0" pos_y="33" frame_count="6" frame_width="47" frame_height="33" frame_wait="0.09" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="run" pos_x="0" pos_y="66" frame_count="6" frame_width="47" frame_height="33" frame_wait="0.06" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="jump" pos_x="0" pos_y="99" frame_count="6" frame_width="47" frame_height="33" frame_wait="0.08" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="charge" pos_x="0" pos_y="132" frame_count="6" frame_width="47" frame_height="33" frame_wait="0.035" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+</Sprite>

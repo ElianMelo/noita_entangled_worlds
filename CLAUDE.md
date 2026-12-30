@@ -22,20 +22,25 @@ The folder is inside the Noita install. `../mods/quant.ew` and `../noita_proxy` 
 
 | Feature | Where | Lobby settings |
 | --- | --- | --- |
-| Revive where you died, at portals and in safe rooms | `revive_on_spot`, `local_health`, `player_tether` | `revive_time`, `revive_at_checkpoint`, `revive_in_safe_room` |
+| Revive where you died, or by yourself at the last holy mountain (press R) | `revive_on_spot`, `local_health` | `revive_time`, `self_revive_time` |
 | Starting health, also the health after a revive in that mode | `util.lua`, `revive_on_spot` | `starting_health` |
 | Watching teammates while dead | `spectate`, `revive_on_spot` | none, `auto_spectate` in the mod settings |
 | Selling the held item (hold G) | `sell_items` | `sell_items`, `sell_price_percent` |
-| Enemies drop their guns | `gun_drops`, `entity_sync_helper` | `gun_drops`, `gun_drop_chance` |
-| Mage with a gun: elements, skins and attachments for dropped guns (press B) | `gun_drops` | `mage_with_a_gun`, off by default |
-| Pistol, SMG and revolver, which have to be reloaded (press R) | `gun_drops/magazines.lua` | same as the other guns |
-| Classes: warrior, mage, gunner, summoner | `classes` | `classes`, off by default |
+| Enemies drop their guns, or drop bags with classes on | `gun_drops`, `entity_sync_helper` | `gun_drops`, `gun_drop_chance` |
+| Elements, skins and attachments of guns (press B) | `gun_drops` | `classes` |
+| Magazines and fire modes of all guns (press R) | `gun_drops/magazines.lua` | same as `gun_drops` |
+| Levels of guns, melee weapons, horses and staffs, and buying them (press B) | `core/item_level.lua`, `gun_drops/gunsmith.lua` | none |
+| Classes: warrior, mage, gunner, summoner, horse tamer | `classes` | `classes`, off by default |
+| Drop bags with something for the class of whoever opens them | `classes/drops.lua` | `class_drop_chance` |
+| Horses that follow players (press P) | `pets` | `pets` |
+| Shelves of shops in Holy Mountains, also when they were built in another player's game | `shop_shelves`, `wang_hooks` | none |
 | Boss arenas next to the portals | `boss_arenas` | `boss_arenas`, off by default |
 | Dropping gold for teammates (press H) | `drop_gold` | `drop_gold`, always off when gold is shared |
 | Jumpscare and heal potions | `custom_potions` | `custom_potions`, off by default, `custom_potion_chance` |
+| Discarding perks (button in the open inventory) | `core/perk_removal.lua`, `roguelite/perk_discard.lua` | `roguelite` |
 | Upgrade tree, kept between runs | `roguelite` in the mod, `roguelite.rs`, `roguelite/` and `net/roguelite_sync.rs` in the proxy | `roguelite` |
 
-In the revive where you died mode, max health is never lost. The user asked for that. Hearts must never stay where nobody can get to them: `update_marker_place` moves them to a teammate if everyone alive is past that holy mountain, or if someone was near for 10 seconds without reaching it.
+In the revive where you died mode, max health is never lost. The user asked for that. Hearts never move and dead players are never teleported to teammates, the user asked for that too, as it caused stuck hearts. Whoever isn't revived in time comes back at their own safe point: where they first stood in the last holy mountain, or the start of the world. `settle` has to follow every revive, dead players can watch somebody far away and the world around their heart isn't loaded then. Nobody can come back unless somebody else is alive and connected, the run ends then like in the original, the user asked for that. `is_anyone_alive` in `local_health` decides it, use it for every new way to revive.
 
 # Adding a lobby setting
 
@@ -45,31 +50,59 @@ In the revive where you died mode, max health is never lost. The user asked for 
 
 Health in Lua is in units of 25: 4 is shown as 100.
 
-# Mage with a gun
+# Guns
+
+With classes on, guns have elements, skins, slots and attachments. There was a separate "mage with a gun" option for that before, it's gone. Without classes, enemies drop simple guns.
 
 Elements, attachments and the shot are all spells in the gun, that's how they are synced and saved. The element is in the first slot and the shot in the last one. All numbers and prices are in `gun_drops/parts.lua`, elements in `gun_drops/elements.lua`.
 
-To add an element: add it to `elements.lua`, with files for what it does to enemies in `gun_drops/elements/`, and add its colors to `ELEMENTS` in `scripts/make_class_art.py`. Weapons of warriors use the same elements, but `classes/melee.lua` applies them there.
+To add an element: add it to `elements.lua`, with files for what it does to enemies in `gun_drops/elements/`, and add its colors to `ELEMENTS` in `scripts/make_class_art.py`. Melee weapons and horses use the same elements, but `classes/melee.lua` applies them there. An element with `only_for` is only for `guns` or `weapons`, `instead` is what old weapons with it get. Nothing on melee weapons may hurt players, the user asked for that, so they have a shockwave instead of explosions.
 
 To add an attachment: add it to `ATTACHMENTS` in `parts.lua`, draw its icon in `scripts/make_gun_art.py` (it draws the skins too), and run that script. Don't rename ids, they are in saved guns.
 
-New guns are drawn in that script too. Whoever holds a gun counts its rounds, they are saved in the gun.
+New guns are drawn in that script too. Whoever holds a gun counts its rounds, they are saved in the gun. How a gun shoots (`delay`, `magazine`, `mode`) is in `SHOTS` in `parts.lua`, every gun has to feel different, the user asked for that.
+
+Guns only take spells that change shots, `weapon_lock.lua` puts everything else on the ground. Attachments and spells can't make a gun more than `MAX_FASTER` percent faster, and bonuses of the game's damage spells are smaller for weak shots.
+
+# Damage of weapons
+
+The user asked for low, fixed damage that players improve themselves. Numbers in `gun_drops/parts.lua` and `classes/info.lua` are for level 1 and should stay low, and nothing may grow by itself with every stage: levels are bought in the shop, the other bonuses come from parts, elements and spells in the slots. `core/item_level.lua` has the prices, how much every level adds, which level is found, and which one can be bought. The limit is how far the player has got.
+
+- Damage of a gun is in `parts.lua` and in the file of its bullet, both have to be the same. Guards and riflemen of summoners shoot these bullets too.
+- Staffs can't be improved in the shop, so creatures still get stronger with every stage and with the level of the staff.
+- Guns without slots (when classes are off) have the level of the stage, as nothing can be bought for them.
 
 # Classes
 
-`classes/info.lua` has all weapons of warriors, summoned creatures, class perks and numbers. Melee weapons, staffs and guns are wands with one frozen spell in the last slot. `scripts/make_class_art.py` draws the weapons and staffs. Don't rename ids, they are in saved wands.
+`classes/info.lua` has all weapons of warriors, summoned creatures, class perks and numbers. Melee weapons, staffs, horses and guns are wands with one frozen spell in the last slot. `scripts/make_class_art.py` draws the weapons and staffs. Don't rename ids, they are in saved wands.
 
 The spell of a melee weapon only creates an invisible projectile (`blade.xml`). `classes/melee.lua` sees it and does the attack: it moves the pictures and finds out who is hit, for all players in every game. What is seen has to be what hits, like in Terraria, the user asked for that: the tip of the picture and the edge of the trail are always at the `reach` of the weapon. `classes/warrior.lua` has fury, the dash and healing for kills.
+
+Attacks cost stamina (`stamina.lua`, the player's own game counts it) and break blocks (`dig` in `melee.lua`). Parts for melee weapons are in `melee_parts.lua`, with the same functions as `gun_drops/parts.lua`, so `fitting.lua` and the shop work with both. To add a part: add it there, draw its icon in `scripts/make_melee_part_art.py`, and run that script. `part_kit.lua` has what parts of melee weapons and horses share.
+
+Other spells in melee weapons, staffs and horses are cast by every hit, not one after another like in a wand, the user asked for that. `gun.lua` keeps them out of the game's deck, `spell_caster.lua` runs the game's own code for them, and `on_hit.lua` decides what a hit casts, with mana and a short wait. Spells that change shots make the hit itself stronger. Only the game of the attacker decides, the others are told.
+
+Whoever holds a horse rides it: `riding.lua` moves the picture and changes how fast its rider is, the charge and trampling are in `melee.lua`. Breeds are in `info.HORSES`, their parts in `horse_parts.lua`, and `scripts/make_horse_art.py` draws all of it.
+
+Enemies leave drop bags, never finished weapons. There is one bag for the whole team, and the class is read when it's opened. The user asked for that, more things can go into bags later: `items.create_drop` decides what comes out. Same as with dropped gold, everyone has their own copy of the bag, and only the host decides who gets it. The host also saves the bags.
+
+`outlines.lua` draws the line around summoned creatures from the game's own pictures when the game starts, nothing of it is in the repository.
 
 Every game simulates shots of all players, so bonuses on damage have to be applied by everyone (`on_projectile_fired_post`), and everyone has to know the class of the others. A summoned creature is created only by the game of its summoner, and `ew_synced` lets the others see it.
 
 # Boss arenas
 
-`boss_arenas/bosses.lua` has health, gold and attacks of the bosses, `places.lua` where the arenas are. `scripts/make_arena_art.py` draws the rooms. There is one arena for every level, and `core/stages.lua` tells which level a position belongs to. Every game knows the whole state of the fights, so anything that is sent has to be safe to receive twice.
+`boss_arenas/bosses.lua` has health, gold and attacks of the bosses, `places.lua` where the arenas are. `scripts/make_arena_art.py` draws the rooms. There is one arena for every level, and `core/stages.lua` tells which level a position belongs to. Arenas are in the solid bricks right of every holy mountain, each one within a single 512x512 chunk of the world. The sky doesn't work: the room was gone when players arrived. One player at the gate starts the fight and everyone is pulled in, the user asked for that. Every game knows the whole state of the fights, so anything that is sent has to be safe to receive twice.
+
+# Pets
+
+Every game moves all horses by itself, only hiding one is sent. `scripts/make_pet_art.py` draws them.
 
 # Upgrade tree
 
 Only the host saves it, in `roguelite.ron` next to the proxy settings. Resetting it keeps the old file as `roguelite.ron.before_reset`. The upgrades of a run are fixed when somebody starts the game, what is bought later works in the next run. The first upgrade (`wand_offer`) has no price, everybody has it when the tree is on. Everyone in the lobby sees the host's tree while it's on, only the host buys.
+
+`start_perk` lets every player pick 1 of 3 perks (`perk_offer.lua`), menus are shown one after another. `core/perk_removal.lua` takes back exactly one perk. It doesn't use `func_remove` of the game, that would also reset what classes and upgrades changed. Perks that aren't in its `UNDO` list can't be discarded.
 
 To add an upgrade: add it to `NODES` in `roguelite.rs`, draw its icon in `roguelite/icons.rs`, and add `tree_<id>`, `tree_<id>_desc` and `tree_<id>_effect` to both `main.ftl` files. Lua reads its value as `ctx.proxy_opt.roguelite_<id>`, nothing is sent when it wasn't bought. Don't rename ids, they are in the save file.
 
@@ -78,4 +111,4 @@ To add an upgrade: add it to `NODES` in `roguelite.rs`, draw its icon in `roguel
 - More than one chat can work in this folder. Run `git status` and `git log` before editing or committing, and commit only your own files.
 - The repository is public. Commit with the GitHub no-reply address, not the real email from the git config.
 - Run `cargo fmt` and `cargo test --lib` in `noita_proxy` after changing it. Clippy reports `large_enum_variant` in `src/app.rs`, that comes from the original project.
-- The new features passed simulated tests, but as of v1.6.805 they haven't been confirmed in a real game.
+- The new features passed simulated tests, but as of v1.6.810 only parts of them have been confirmed in a real game.

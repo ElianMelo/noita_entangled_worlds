@@ -39,8 +39,9 @@ pub struct GameSettings {
     pub custom_potion_chance: Option<u32>,
     pub gun_drops: Option<bool>,
     pub gun_drop_chance: Option<u32>,
-    pub mage_with_a_gun: Option<bool>,
     pub classes: Option<bool>,
+    pub class_drop_chance: Option<u32>,
+    pub pets: Option<bool>,
     pub boss_arenas: Option<bool>,
     pub nice_terraforming: Option<bool>,
     pub same_loadout: Option<bool>,
@@ -58,8 +59,7 @@ pub struct GameSettings {
     pub local_health_alternate_dont_run: Option<bool>,
     pub revive_on_drop: Option<bool>,
     pub revive_time: Option<u32>,
-    pub revive_at_checkpoint: Option<bool>,
-    pub revive_in_safe_room: Option<bool>,
+    pub self_revive_time: Option<u32>,
     pub starting_health: Option<u32>,
     pub roguelite: Option<bool>,
     /// Upgrades that are active in the run. Filled by the host from its own save file.
@@ -91,8 +91,9 @@ pub struct DefaultSettings {
     pub custom_potion_chance: u32,
     pub gun_drops: bool,
     pub gun_drop_chance: u32,
-    pub mage_with_a_gun: bool,
     pub classes: bool,
+    pub class_drop_chance: u32,
+    pub pets: bool,
     pub boss_arenas: bool,
     pub nice_terraforming: bool,
     pub same_loadout: bool,
@@ -111,8 +112,7 @@ pub struct DefaultSettings {
     pub local_health_alternate_dont_run: bool,
     pub revive_on_drop: bool,
     pub revive_time: u32,
-    pub revive_at_checkpoint: bool,
-    pub revive_in_safe_room: bool,
+    pub self_revive_time: u32,
     pub starting_health: u32,
     pub roguelite: bool,
 }
@@ -143,8 +143,9 @@ impl Default for DefaultSettings {
             custom_potion_chance: 40,
             gun_drops: true,
             gun_drop_chance: 30,
-            mage_with_a_gun: false,
             classes: false,
+            class_drop_chance: 12,
+            pets: true,
             boss_arenas: false,
             nice_terraforming: true,
             same_loadout: false,
@@ -163,8 +164,7 @@ impl Default for DefaultSettings {
             local_health_alternate_dont_run: false,
             revive_on_drop: false,
             revive_time: 3,
-            revive_at_checkpoint: true,
-            revive_in_safe_room: true,
+            self_revive_time: 30,
             starting_health: 100,
             roguelite: false,
         }
@@ -379,28 +379,14 @@ impl GameSettings {
                                         game_settings.revive_time = Some(temp)
                                     }
                                 }
+                                ui.label(tr("self_revive_time"))
+                                    .on_hover_text(tr("self_revive_time_desc"));
                                 {
                                     let mut temp = game_settings
-                                        .revive_at_checkpoint
-                                        .unwrap_or(def.revive_at_checkpoint);
-                                    if ui
-                                        .checkbox(&mut temp, tr("revive_at_checkpoint"))
-                                        .on_hover_text(tr("revive_at_checkpoint_desc"))
-                                        .changed()
-                                    {
-                                        game_settings.revive_at_checkpoint = Some(temp)
-                                    }
-                                }
-                                {
-                                    let mut temp = game_settings
-                                        .revive_in_safe_room
-                                        .unwrap_or(def.revive_in_safe_room);
-                                    if ui
-                                        .checkbox(&mut temp, tr("revive_in_safe_room"))
-                                        .on_hover_text(tr("revive_in_safe_room_desc"))
-                                        .changed()
-                                    {
-                                        game_settings.revive_in_safe_room = Some(temp)
+                                        .self_revive_time
+                                        .unwrap_or(def.self_revive_time);
+                                    if ui.add(Slider::new(&mut temp, 5..=180)).changed() {
+                                        game_settings.self_revive_time = Some(temp)
                                     }
                                 }
                                 ui.add_space(5.0);
@@ -621,6 +607,21 @@ impl GameSettings {
                 {
                     game_settings.classes = Some(temp)
                 }
+                if temp {
+                    ui.horizontal(|ui| {
+                        ui.label(tr("class_drop_chance"));
+                        let mut temp = game_settings
+                            .class_drop_chance
+                            .unwrap_or(def.class_drop_chance);
+                        if ui
+                            .add(Slider::new(&mut temp, 0..=100).suffix("%"))
+                            .on_hover_text(tr("class_drop_chance_desc"))
+                            .changed()
+                        {
+                            game_settings.class_drop_chance = Some(temp)
+                        }
+                    });
+                }
             }
             {
                 let mut temp = game_settings.boss_arenas.unwrap_or(def.boss_arenas);
@@ -630,6 +631,16 @@ impl GameSettings {
                     .changed()
                 {
                     game_settings.boss_arenas = Some(temp)
+                }
+            }
+            {
+                let mut temp = game_settings.pets.unwrap_or(def.pets);
+                if ui
+                    .checkbox(&mut temp, tr("pets"))
+                    .on_hover_text(tr("pets_desc"))
+                    .changed()
+                {
+                    game_settings.pets = Some(temp)
                 }
             }
             ui.add_space(10.0);
@@ -727,14 +738,6 @@ impl GameSettings {
                             game_settings.gun_drop_chance = Some(temp)
                         }
                     });
-                    let mut temp = game_settings.mage_with_a_gun.unwrap_or(def.mage_with_a_gun);
-                    if ui
-                        .checkbox(&mut temp, tr("mage_with_a_gun"))
-                        .on_hover_text(tr("mage_with_a_gun_desc"))
-                        .changed()
-                    {
-                        game_settings.mage_with_a_gun = Some(temp)
-                    }
                 }
             }
             {
@@ -895,12 +898,7 @@ mod test {
         let max_hp_loss = tr("Health-percent-lost-on-reviving");
         assert!(!texts.iter().any(|(t, _)| *t == max_hp_loss));
 
-        assert_eq!(settings.revive_at_checkpoint, None);
-        click(&ctx, &mut settings, &tr("revive_at_checkpoint"));
-        assert_eq!(settings.revive_at_checkpoint, Some(false));
-        assert_eq!(settings.revive_in_safe_room, None);
-        click(&ctx, &mut settings, &tr("revive_in_safe_room"));
-        assert_eq!(settings.revive_in_safe_room, Some(false));
+        assert!(texts.iter().any(|(t, _)| *t == tr("self_revive_time")));
 
         assert_eq!(settings.starting_health, None);
         click(&ctx, &mut settings, "200");
@@ -930,16 +928,6 @@ mod test {
         assert_eq!(settings.gun_drops, Some(false));
         let texts = show(&ctx, &mut settings, Vec::new());
         assert!(!texts.iter().any(|(t, _)| *t == tr("gun_drop_chance")));
-        assert!(!texts.iter().any(|(t, _)| *t == tr("mage_with_a_gun")));
-    }
-
-    #[test]
-    fn mage_with_a_gun_is_off_until_it_is_turned_on() {
-        let ctx = Context::default();
-        let mut settings = GameSettings::default();
-        assert!(!DefaultSettings::default().mage_with_a_gun);
-        click(&ctx, &mut settings, &tr("mage_with_a_gun"));
-        assert_eq!(settings.mage_with_a_gun, Some(true));
     }
 
     #[test]
@@ -973,6 +961,28 @@ mod test {
         };
         assert!(!is_chance_shown(&mut settings));
         settings.custom_potions = Some(true);
+        assert!(is_chance_shown(&mut settings));
+    }
+
+    #[test]
+    fn pets_can_be_turned_off() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+        assert!(DefaultSettings::default().pets);
+        click(&ctx, &mut settings, &tr("pets"));
+        assert_eq!(settings.pets, Some(false));
+    }
+
+    #[test]
+    fn chance_of_class_drops_is_shown_only_with_classes() {
+        let ctx = Context::default();
+        let mut settings = GameSettings::default();
+        let is_chance_shown = |settings: &mut GameSettings| {
+            let texts = show(&ctx, settings, Vec::new());
+            texts.iter().any(|(t, _)| *t == tr("class_drop_chance"))
+        };
+        assert!(!is_chance_shown(&mut settings));
+        settings.classes = Some(true);
         assert!(is_chance_shown(&mut settings));
     }
 
@@ -1025,10 +1035,23 @@ mod test {
     }
 
     #[test]
+    fn settings_with_removed_options_still_load() {
+        let settings: GameSettings = ron::from_str(
+            "(revive_time: Some(5), revive_at_checkpoint: Some(false), \
+             revive_in_safe_room: Some(true), mage_with_a_gun: Some(true), classes: Some(true))",
+        )
+        .unwrap();
+        assert_eq!(settings.revive_time, Some(5));
+        assert_eq!(settings.self_revive_time, None);
+        assert_eq!(settings.classes, Some(true));
+    }
+
+    #[test]
     fn new_settings_reach_other_players() {
         let settings = GameSettings {
             game_mode: Some(GameMode::LocalHealth(LocalHealthMode::ReviveOnSpot)),
             revive_time: Some(7),
+            self_revive_time: Some(45),
             starting_health: Some(200),
             sell_items: Some(false),
             sell_price_percent: Some(75),
@@ -1037,8 +1060,9 @@ mod test {
             custom_potion_chance: Some(65),
             gun_drops: Some(false),
             gun_drop_chance: Some(80),
-            mage_with_a_gun: Some(true),
             classes: Some(true),
+            class_drop_chance: Some(35),
+            pets: Some(false),
             boss_arenas: Some(true),
             roguelite: Some(true),
             roguelite_levels: [("mana_max".to_string(), 1)].into(),

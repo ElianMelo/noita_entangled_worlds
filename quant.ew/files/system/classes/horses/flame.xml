@@ -1,0 +1,28 @@
+<!-- Left behind by charges of nightmares. melee.lua hurts enemies in it, this is only for the looks. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="110">
+    </LifetimeComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_purple_bright"
+        gravity.y="-30"
+        count_min="1"
+        count_max="3"
+        x_pos_offset_min="-5"
+        x_pos_offset_max="5"
+        y_pos_offset_min="-1"
+        y_pos_offset_max="1"
+        x_vel_min="-6"
+        x_vel_max="6"
+        y_vel_min="-40"
+        y_vel_max="-12"
+        lifetime_min="0.15"
+        lifetime_max="0.4"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="2"
+        emission_interval_max_frames="4"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

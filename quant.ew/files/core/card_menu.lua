@@ -142,7 +142,7 @@ function card_menu:start_frame()
     self.last_id = 0
 end
 
--- Returns the index of the card that was picked, or "skip". `can_skip` adds a button for that.
+-- Returns the index of the card that was picked, or "skip". `can_skip` adds a button for that, it can be its text.
 function card_menu:draw(title, cards, can_skip)
     GuiOptionsAdd(self.gui, GUI_OPTION.NoPositionTween)
     local screen_w = GuiGetScreenDimensions(self.gui)
@@ -177,7 +177,8 @@ function card_menu:draw(title, cards, can_skip)
     if self:draw_centered_button(can_skip and center - 50 or center, bottom, "[Decide later]") then
         self.is_folded = true
     end
-    if can_skip and self:draw_centered_button(center + 50, bottom, "[No, thanks]") then
+    local skip_text = type(can_skip) == "string" and can_skip or "[No, thanks]"
+    if can_skip and self:draw_centered_button(center + 50, bottom, skip_text) then
         return "skip"
     end
     return picked

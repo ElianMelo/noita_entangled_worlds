@@ -114,6 +114,8 @@ local function normal_hm_list()
     end
 end
 
+tether.normal_hm_list = normal_hm_list
+
 -- Returns an id that is unique for every holy mountain, or nil if there isn't one at this position.
 function tether.get_holy_mountain(x, y)
     local pw, main_x = check_parallel_pos(x)

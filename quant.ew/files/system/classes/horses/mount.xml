@@ -1,0 +1,19 @@
+<!-- The horse that a player rides, and its saddle. riding.lua moves it and picks the pictures. It's in front of the
+     player, so that their legs are behind it. -->
+<Entity tags="ew_mount">
+    <SpriteComponent
+        _tags="horse"
+        image_file="mods/quant.ew/files/system/classes/horses/mustang.xml"
+        rect_animation="stand"
+        next_rect_animation="stand"
+        z_index="0.5">
+    </SpriteComponent>
+
+    <SpriteComponent
+        _tags="blanket"
+        image_file="mods/quant.ew/files/system/classes/horses/blanket.xml"
+        rect_animation="stand"
+        next_rect_animation="stand"
+        z_index="0.49">
+    </SpriteComponent>
+</Entity>

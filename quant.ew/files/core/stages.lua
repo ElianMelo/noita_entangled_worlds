@@ -11,7 +11,7 @@ end
 
 function stages.get(x, y)
     if places ~= nil then
-        -- Arenas are high above the world, but they belong to a level.
+        -- They belong to the level that is above their holy mountain.
         local arena = places.get_arena_at(x, y)
         if arena ~= nil then
             return arena - 1

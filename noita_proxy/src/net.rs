@@ -1073,6 +1073,11 @@ impl NetManager {
         );
         state.try_ws_write_option("classes", settings.classes.unwrap_or(def.classes));
         state.try_ws_write_option(
+            "class_drop_chance",
+            settings.class_drop_chance.unwrap_or(def.class_drop_chance),
+        );
+        state.try_ws_write_option("pets", settings.pets.unwrap_or(def.pets));
+        state.try_ws_write_option(
             "boss_arenas",
             settings.boss_arenas.unwrap_or(def.boss_arenas),
         );
@@ -1080,11 +1085,6 @@ impl NetManager {
         state.try_ws_write_option(
             "gun_drop_chance",
             settings.gun_drop_chance.unwrap_or(def.gun_drop_chance),
-        );
-        state.try_ws_write_option(
-            "mage_with_a_gun",
-            settings.mage_with_a_gun.unwrap_or(def.mage_with_a_gun)
-                && settings.gun_drops.unwrap_or(def.gun_drops),
         );
         state.try_ws_write_option("sell_items", settings.sell_items.unwrap_or(def.sell_items));
         state.try_ws_write_option(
@@ -1178,16 +1178,8 @@ impl NetManager {
                         settings.revive_time.unwrap_or(def.revive_time),
                     );
                     state.try_ws_write_option(
-                        "revive_at_checkpoint",
-                        settings
-                            .revive_at_checkpoint
-                            .unwrap_or(def.revive_at_checkpoint),
-                    );
-                    state.try_ws_write_option(
-                        "revive_in_safe_room",
-                        settings
-                            .revive_in_safe_room
-                            .unwrap_or(def.revive_in_safe_room),
+                        "self_revive_time",
+                        settings.self_revive_time.unwrap_or(def.self_revive_time),
                     );
                 }
                 LocalHealthMode::PvP => {

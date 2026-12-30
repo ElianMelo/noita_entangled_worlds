@@ -122,6 +122,9 @@ local function load_modules()
     if ctx.proxy_opt.drop_gold then
         ctx.load_system("drop_gold")
     end
+    if ctx.proxy_opt.pets then
+        ctx.load_system("pets")
+    end
     if ctx.proxy_opt.roguelite then
         ctx.load_system("roguelite")
     end
@@ -166,6 +169,7 @@ local function load_modules()
     ctx.load_system("text")
     ctx.load_system("ragdoll_fix")
     ctx.load_system("explosion_cuts")
+    ctx.load_system("shop_shelves")
     ctx.load_system("wang_hooks")
     ctx.load_system("entity_sync_helper")
     ctx.load_system("telekenisis")

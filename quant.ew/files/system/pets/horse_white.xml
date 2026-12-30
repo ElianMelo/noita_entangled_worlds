@@ -1,0 +1,6 @@
+<Sprite filename="mods/quant.ew/files/system/pets/horse_white.png" offset_x="15" offset_y="27" default_animation="stand">
+    <RectAnimation name="stand" pos_x="0" pos_y="0" frame_count="6" frame_width="35" frame_height="31" frame_wait="0.32" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="walk" pos_x="0" pos_y="31" frame_count="6" frame_width="35" frame_height="31" frame_wait="0.09" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="run" pos_x="0" pos_y="62" frame_count="6" frame_width="35" frame_height="31" frame_wait="0.06" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="fly" pos_x="0" pos_y="93" frame_count="6" frame_width="35" frame_height="31" frame_wait="0.08" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+</Sprite>

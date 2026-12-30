@@ -43,6 +43,17 @@ function stats.add_max_health(player, amount)
     end
 end
 
+-- Heals by a part of max health. Returns if there was something to heal.
+function stats.heal(player, percent)
+    local hp, max_hp, has_hp = util.get_ent_health(player)
+    if not has_hp or hp <= 0 or hp >= max_hp then
+        return false
+    end
+    -- With shared health, the damage system notices the change and tells the host.
+    util.set_ent_health(player, { math.min(max_hp, hp + max_hp * percent / 100) })
+    return true
+end
+
 function stats.reduce_damage(player, percent)
     local damage_model = EntityGetFirstComponentIncludingDisabled(player, "DamageModelComponent")
     if damage_model == nil then

@@ -197,7 +197,7 @@ util.add_cross_call("ew_death_notify", function(entity, wait_on_kill, x, y, file
         boss_arenas.enemy_died(entity)
     end
     if classes ~= nil then
-        classes.enemy_died(entity, responsible)
+        classes.enemy_died(entity, responsible, x, y, file)
     end
 end)
 

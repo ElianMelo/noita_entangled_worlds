@@ -1,4 +1,4 @@
--- How weapons of warriors attack. The types are like the ones of Terraria and Starbound:
+-- How weapons of warriors and horses attack. The types are like the ones of Terraria and Starbound:
 --   combo: two wide swings, then a lunge
 --   stab: quick stabs, much stronger from behind
 --   thrust: far, through everyone in a line, stronger at the tip
@@ -7,16 +7,22 @@
 --   flail: spins while the button is held, and is thrown when it's released
 --   boomerang: hits on the way out and on the way back, and can't be thrown again before that
 --   yoyo: follows the cursor while the button is held
+--   charge: a horse runs over everyone in its way, nothing hurts the rider during it. See riding.lua for everything
+--     else about horses.
 --
 -- The spell of a weapon only creates an invisible projectile, everyone's game sees that and does the whole attack by
 -- itself, like with all other shots. Hits aren't left to the game: a blade isn't a point that flies, one swing should
 -- hit everyone only once, and warriors get something for each hit.
 
-local elements = dofile_once("mods/quant.ew/files/system/gun_drops/elements.lua")
+local item_level = dofile_once("mods/quant.ew/files/core/item_level.lua")
+local stats = dofile_once("mods/quant.ew/files/core/player_stats.lua")
 local fitting = dofile_once("mods/quant.ew/files/system/gun_drops/fitting.lua")
+local gun_parts = dofile_once("mods/quant.ew/files/system/gun_drops/parts.lua")
 
 local dir = "mods/quant.ew/files/system/classes/"
 local info = dofile_once(dir .. "info.lua")
+local on_hit = dofile_once(dir .. "on_hit.lua")
+local stamina = dofile_once(dir .. "stamina.lua")
 
 local melee = {}
 
@@ -32,11 +38,34 @@ local HIT_AGAIN = 12
 -- Something is wrong if an attack takes longer than this and the button isn't held.
 local MAX_FRAMES = 600
 local MAX_DISTANCE = 500
+-- One attack can't make more holes than this in the ground, and there is some space between them.
+local MAX_HOLES = 10
+-- For the element that hurts everyone around whoever was hit.
+local WAVE_RADIUS = 40
+local WAVE_FORCE = 130
+-- Horses. Steeper charges are only possible for the ones that can fly, in radians.
+local MAX_ANGLE_UP = math.rad(40)
+local MAX_ANGLE_DOWN = math.rad(25)
+-- Where the body is: its middle is this much above the position of the rider. It ends this far in front of them and
+-- behind them, together with `width`.
+local HORSE_Y = -3
+local HORSE_FRONT, HORSE_BACK = 11, 4
+-- A horse that keeps running through somebody hurts them again after this many frames.
+local TRAMPLE_AGAIN = 24
+-- Charges protect the rider for a bit longer than they take.
+local PROTECTION_FRAMES = 5
+-- Part of the speed that is left after a charge.
+local SPEED_LEFT = 0.35
+local FLAME_DISTANCE = 9
+local FLAME_FRAMES = 110
+local FLAME_AGAIN = 30
 local TWO_PI = 2 * math.pi
 
 local by_file = {}
-for _, weapon in ipairs(info.WEAPONS) do
-    by_file[info.get_blade_file(weapon)] = weapon
+for _, list in ipairs({ info.WEAPONS, info.HORSES }) do
+    for _, weapon in ipairs(list) do
+        by_file[info.get_blade_file(weapon)] = weapon
+    end
 end
 
 -- All of them that are going on, of all players.
@@ -45,9 +74,13 @@ local attacks = {}
 local fighters = {}
 -- weapon -> frame when it's shown again. The moving picture of the attack replaces the one in the hand.
 local hidden = {}
+-- player -> what their horse does when it runs over somebody without charging
+local tramplers = {}
+-- What charges have left on the ground: `attack`, `x`, `y` and `finish` in frames.
+local flames = {}
 
 -- Set by warrior.lua.
-melee.get_multiplier = function(shooter)
+melee.get_multiplier = function(shooter, weapon)
     return 1
 end
 melee.on_hit = function(shooter) end
@@ -56,22 +89,66 @@ function melee.get_weapon(projectile)
     return by_file[EntityGetFilename(projectile)]
 end
 
+-- Some elements of guns are different here.
+function melee.get_element(action_id)
+    local element = gun_parts.get_element(action_id)
+    if element ~= nil and element.instead ~= nil then
+        return gun_parts.get_element(element.instead)
+    end
+    return element
+end
+
 -- Returns the weapon that belongs to a wand, and its element if it has one.
 function melee.inspect(wand)
-    local weapon, element
-    for _, card in ipairs(EntityGetAllChildren(wand) or {}) do
-        local action = EntityGetFirstComponentIncludingDisabled(card, "ItemActionComponent")
-        if action ~= nil then
-            local id = ComponentGetValue2(action, "action_id")
-            weapon = weapon or info.get_weapon(id)
-            for _, candidate in ipairs(elements) do
-                if candidate.id == id then
-                    element = candidate
-                end
-            end
-        end
+    local core = fitting.get_core(wand)
+    local weapon = core and info.get_weapon(core.id)
+    if weapon == nil then
+        return
+    end
+    local element
+    for _, card in ipairs(fitting.get_cards(wand)) do
+        element = element or melee.get_element(card.id)
     end
     return weapon, element
+end
+
+-- Returns the same weapon, but with everything that its parts and its level change.
+function melee.get_improved(weapon, wand)
+    local total = { damage = 0, reach = 0, delay = 0, knockback = 0, crit = 0, stamina = 0, dig = 0 }
+    for _, effect in ipairs({ "trample", "speed", "jump" }) do
+        total[effect] = 0
+    end
+    local _, kit = fitting.get_core(wand)
+    for _, card in ipairs(fitting.get_cards(wand)) do
+        local part = kit.get_attachment(card.id)
+        for effect, sum in pairs(total) do
+            total[effect] = sum + (part and part.effects[effect] or 0)
+        end
+    end
+    local function change(value, effect)
+        return value and value * (1 + total[effect] / 100)
+    end
+    local level = item_level.get_multiplier(item_level.get(wand))
+    local improved = setmetatable({
+        damage = change(weapon.damage, "damage") * level,
+        level = level,
+        knockback = change(weapon.knockback, "knockback"),
+        reach = change(weapon.reach, "reach"),
+        throw = change(weapon.throw, "reach"),
+        stamina = change(weapon.stamina, "stamina"),
+        throw_stamina = change(weapon.throw_stamina, "stamina"),
+        trample = change(weapon.trample, "trample"),
+        speed = change(weapon.speed, "speed"),
+        jump = change(weapon.jump, "jump"),
+        crit = (weapon.crit or 0) + total.crit,
+        dig = weapon.dig + total.dig,
+        -- Less is faster, for attacks that take as long as the player wants.
+        pace = gun_parts.get_delay_multiplier(total.delay),
+        base = weapon,
+    }, { __index = weapon })
+    -- The tip of the picture has to be where the hits are.
+    improved.scale = info.get_scale(improved)
+    return improved
 end
 
 ---- Players
@@ -107,6 +184,7 @@ end
 local function is_holding(attack)
     local controls = get_controls(attack.shooter)
     return controls ~= nil
+        and not stamina.is_exhausted(attack.shooter)
         and ComponentGetValue2(controls, "mButtonDownFire")
         and player_fns.get_active_held_item(attack.shooter) == attack.wand
 end
@@ -158,9 +236,13 @@ local function set_wand_visible(wand, is_visible)
     end
 end
 
+function melee.hide_wand(wand)
+    hidden[wand] = GameGetFrameNum() + 2
+    set_wand_visible(wand, false)
+end
+
 local function hide_wand(attack)
-    hidden[attack.wand] = GameGetFrameNum() + 2
-    set_wand_visible(attack.wand, false)
+    melee.hide_wand(attack.wand)
 end
 
 local function show_wands()
@@ -262,14 +344,14 @@ local function is_friend(shooter, entity)
         or EntityGetHerdRelationSafe(shooter, entity) >= 90
 end
 
--- Everyone who could be hit at the moment.
-local function find_targets(attack, x, y, radius)
+-- Everyone who could be hit at the moment, or also those who were hit just now.
+local function find_targets(attack, x, y, radius, is_for_all)
     local targets = {}
     local width = attack.weapon.width or attack.weapon.head_size / 2
     for _, entity in ipairs(EntityGetInRadiusWithTag(x, y, radius + 40, "hittable") or {}) do
         local last_hit = attack.hits[entity]
         local can_hit = last_hit == nil or (attack.again and GameGetFrameNum() - last_hit >= attack.again)
-        if can_hit and EntityGetFirstComponent(entity, "DamageModelComponent") ~= nil then
+        if (can_hit or is_for_all) and EntityGetFirstComponent(entity, "DamageModelComponent") ~= nil then
             if not is_friend(attack.shooter, entity) then
                 table.insert(targets, { entity = entity, box = get_box(entity, width) })
             end
@@ -278,19 +360,49 @@ local function find_targets(attack, x, y, radius)
     return targets
 end
 
-local function add_child(entity, file, shooter)
-    for _, child in ipairs(EntityGetAllChildren(entity) or {}) do
-        if EntityGetFilename(child) == file then
-            return
-        end
-    end
-    local x, y = EntityGetTransform(entity)
-    local child = EntityLoad(file, x, y)
-    EntityAddComponent2(child, "VariableStorageComponent", { name = "projectile_who_shot", value_int = shooter })
-    EntityAddChild(entity, child)
+local function is_boss(entity)
+    return EntityHasTag(entity, "boss") or EntityHasTag(entity, "miniboss")
 end
 
-local function apply_element(attack, entity, x, y, growth)
+-- Whoever owns the enemy moves it. It goes up a bit, or the ground would stop it.
+local function throw_back(entity, dx, dy, force)
+    if util.do_i_own(entity) and not is_boss(entity) then
+        local character_data = EntityGetFirstComponent(entity, "CharacterDataComponent")
+        if character_data ~= nil then
+            ComponentSetValue2(character_data, "mVelocity", dx * force, dy * force - force * 0.35)
+        end
+    end
+end
+
+-- Hurts everyone near whoever was hit, but never players.
+local function send_wave(attack, center, x, y, damage)
+    for _, target in ipairs(find_targets(attack, x, y, WAVE_RADIUS, true)) do
+        local target_x, target_y = EntityGetTransform(target.entity)
+        local dx, dy = target_x - x, target_y - y
+        local distance = math.sqrt(dx * dx + dy * dy)
+        local is_near = target.entity ~= center and distance <= WAVE_RADIUS
+        if is_near and not RaytracePlatforms(x, y, target_x, target_y - 2) then
+            dx, dy = dx / math.max(1, distance), dy / math.max(1, distance)
+            throw_back(target.entity, dx, dy, WAVE_FORCE)
+            EntityInflictDamage(
+                target.entity,
+                damage,
+                "DAMAGE_MELEE",
+                "shockwave",
+                "NORMAL",
+                dx * WAVE_FORCE,
+                dy * WAVE_FORCE,
+                attack.shooter,
+                target_x,
+                target_y,
+                0
+            )
+        end
+    end
+end
+
+-- `strength` is the damage of the hit, elements add a part of it.
+local function apply_element(attack, entity, x, y, strength)
     local element = attack.element
     if element == nil then
         return
@@ -301,34 +413,42 @@ local function apply_element(attack, entity, x, y, growth)
     end
     for damage_type, amount in pairs(element.damage or {}) do
         local name = "DAMAGE_" .. string.upper(damage_type)
-        EntityInflictDamage(entity, amount * growth, name, "weapon", "NORMAL", 0, 0, attack.shooter, x, y, 0)
+        EntityInflictDamage(entity, amount * strength, name, "weapon", "NORMAL", 0, 0, attack.shooter, x, y, 0)
     end
     if element.child ~= nil then
-        add_child(entity, element.child, attack.shooter)
+        on_hit.add_child(entity, element.child, attack.shooter)
     end
-    local spawn = element.melee_spawn or element.spawn
-    if spawn ~= nil then
-        local spawned = EntityLoad(spawn, x, y)
+    if element.wave ~= nil then
+        x, y = EntityGetTransform(entity)
+        y = y - 3
+        send_wave(attack, entity, x, y, strength * element.wave)
+    end
+    if element.spawn ~= nil then
+        local spawned = EntityLoad(element.spawn, x, y)
         local who_shot = { name = "projectile_who_shot", value_int = attack.shooter }
         EntityAddComponent2(spawned, "VariableStorageComponent", who_shot)
     end
 end
 
+-- Same as below, for what isn't a shot.
+local function read_bonus(attack)
+    local bonus = attack.bonus
+    attack.extra_damage = on_hit.weaken(bonus.damage + bonus.explosion_damage, attack.weapon.base.damage)
+    attack.crit = attack.weapon.crit + bonus.crit
+end
+
 -- Spells in the other slots of the weapon change its projectile, like the ones of any other wand.
 local function read_projectile(attack)
     local projectile = EntityGetFirstComponentIncludingDisabled(attack.projectile, "ProjectileComponent")
-    attack.extra_damage = math.max(0, ComponentGetValue2(projectile, "damage"))
+    local extra = math.max(0, ComponentGetValue2(projectile, "damage"))
     for _, damage_type in ipairs({ "melee", "slice", "drill", "electricity", "ice", "fire", "holy", "curse" }) do
         local typed = ComponentObjectGetValue2(projectile, "damage_by_type", damage_type) or 0
-        -- What the element adds is done separately.
-        local of_element = attack.element and attack.element.damage and attack.element.damage[damage_type] or 0
-        attack.extra_damage = attack.extra_damage + math.max(0, typed - of_element)
+        extra = extra + math.max(0, typed)
     end
-    attack.crit = (attack.weapon.crit or 0) + (ComponentObjectGetValue2(projectile, "damage_critical", "chance") or 0)
-end
-
-local function is_boss(entity)
-    return EntityHasTag(entity, "boss") or EntityHasTag(entity, "miniboss")
+    -- Nothing should explode during the attack, so that part isn't in the projectile.
+    attack.extra_damage = on_hit.weaken(extra + attack.bonus.explosion_damage, attack.weapon.base.damage)
+        * attack.weapon.level
+    attack.crit = attack.weapon.crit + (ComponentObjectGetValue2(projectile, "damage_critical", "chance") or 0)
 end
 
 local function hit(attack, entity, x, y, power, angle)
@@ -338,13 +458,14 @@ local function hit(attack, entity, x, y, power, angle)
     -- The same for everyone who is hit at once.
     if attack.last_hit ~= frame then
         attack.last_hit = frame
-        attack.growth = melee.get_multiplier(attack.shooter)
+        attack.growth = melee.get_multiplier(attack.shooter, weapon)
         melee.on_hit(attack.shooter)
     end
     local growth = attack.growth
+    local multiplier, more_crit = on_hit.apply(attack.bonus, entity, attack.shooter)
     local more = 1 + ((element and element.effects.damage) or 0) / 100
-    local damage = (weapon.damage * power * more + attack.extra_damage) * growth
-    local crit = attack.crit + ((element and element.effects.crit) or 0)
+    local damage = (weapon.damage * power * more + attack.extra_damage) * growth * multiplier
+    local crit = attack.crit + more_crit + ((element and element.effects.crit) or 0)
     if element ~= nil and element.wet_crit ~= nil and GameGetGameEffectCount(entity, "WET") > 0 then
         crit = crit + element.wet_crit
     end
@@ -356,14 +477,14 @@ local function hit(attack, entity, x, y, power, angle)
 
     local force = weapon.knockback * (1 + ((element and element.knockback) or 0) / 2)
     local dx, dy = math.cos(angle), math.sin(angle)
-    -- Whoever owns the enemy moves it. It goes up a bit, or the ground would stop it.
-    if util.do_i_own(entity) and not is_boss(entity) then
-        local character_data = EntityGetFirstComponent(entity, "CharacterDataComponent")
-        if character_data ~= nil then
-            ComponentSetValue2(character_data, "mVelocity", dx * force, dy * force - force * 0.35)
-        end
+    if force > 0 then
+        throw_back(entity, dx, dy, force)
     end
-    apply_element(attack, entity, x, y, growth)
+    local is_charge = weapon.heal ~= nil and attack.projectile ~= nil
+    if is_charge and attack.shooter == ctx.my_player.entity and stats.heal(attack.shooter, weapon.heal) then
+        EntityLoad(dir .. "heal_spark.xml", x, y)
+    end
+    apply_element(attack, entity, x, y, weapon.damage * power * growth)
     EntityInflictDamage(
         entity,
         damage,
@@ -377,6 +498,7 @@ local function hit(attack, entity, x, y, power, angle)
         y,
         0
     )
+    on_hit.trigger(attack.shooter, attack.wand, x, y, angle)
 end
 
 -- Nobody is hit through walls. Small steps don't matter, seeing the upper part is enough.
@@ -402,11 +524,35 @@ local function strike(attack, targets, x1, y1, x2, y2, power, angle)
     end
 end
 
+-- Breaks blocks where the weapon hits them. Everyone's game does it, like with holes of other shots.
+local function dig(attack, x, y)
+    local radius = attack.weapon.dig
+    if #attack.holes >= MAX_HOLES then
+        if attack.again == nil then
+            return
+        end
+        -- Weapons that stay out as long as the player wants only have to wait a bit.
+        table.remove(attack.holes, 1)
+    end
+    local frame = GameGetFrameNum()
+    for _, hole in ipairs(attack.holes) do
+        local is_near = (hole.x - x) ^ 2 + (hole.y - y) ^ 2 < radius * radius
+        if is_near and (attack.again == nil or frame - hole.frame < attack.again) then
+            return
+        end
+    end
+    table.insert(attack.holes, { x = x, y = y, frame = frame })
+    local hole = EntityLoad(dir .. "dig.xml", x, y)
+    local explosion = EntityGetFirstComponentIncludingDisabled(hole, "ExplosionComponent")
+    ComponentObjectSetValue2(explosion, "config_explosion", "explosion_radius", radius)
+end
+
 -- Blades end at walls, so there is always enough space for a swing, but nobody behind a wall is hit.
-local function get_length(x, y, angle, length)
-    local did_hit, hit_x, hit_y =
-        RaytracePlatforms(x, y, x + math.cos(angle) * length, y + math.sin(angle) * length)
+local function get_length(attack, x, y, angle, length)
+    local dx, dy = math.cos(angle), math.sin(angle)
+    local did_hit, hit_x, hit_y = RaytracePlatforms(x, y, x + dx * length, y + dy * length)
     if did_hit then
+        dig(attack, hit_x + dx, hit_y + dy)
         return math.min(length, math.sqrt((hit_x - x) ^ 2 + (hit_y - y) ^ 2) + 2)
     end
     return length
@@ -473,7 +619,7 @@ local function swing(attack, frames, from, to, power)
     local steps = math.max(1, math.ceil(math.abs(finish - start) / STEP))
     for i = 1, steps do
         local angle = start + (finish - start) * i / steps
-        local length = get_length(x, y, angle, reach)
+        local length = get_length(attack, x, y, angle, reach)
         local tip_x, tip_y = x + math.cos(angle) * length, y + math.sin(angle) * length
         strike(attack, targets, x, y, tip_x, tip_y, power, angle)
         attack.x, attack.y = tip_x, tip_y
@@ -494,7 +640,7 @@ local function poke(attack, out, stay, back, reach, power)
     elseif frame > out + stay then
         extension = 1 - (frame - out - stay) / back
     end
-    local length = get_length(x, y, attack.angle, math.max(6, reach * extension))
+    local length = get_length(attack, x, y, attack.angle, math.max(6, reach * extension))
     local tip_x, tip_y = x + math.cos(attack.angle) * length, y + math.sin(attack.angle) * length
     if frame <= out + stay then
         strike(attack, find_targets(attack, x, y, reach), x, y, tip_x, tip_y, power, attack.angle)
@@ -539,6 +685,7 @@ end
 local function move_to(attack, x, y, power, name)
     local did_hit, hit_x, hit_y = RaytracePlatforms(attack.x, attack.y, x, y)
     if did_hit then
+        dig(attack, hit_x, hit_y)
         -- Stays a bit in front of it.
         local dx, dy = hit_x - attack.x, hit_y - attack.y
         local distance = math.max(0.01, math.sqrt(dx * dx + dy * dy))
@@ -612,7 +759,7 @@ function types.whirl(attack)
 end
 
 function types.smash(attack)
-    local full = attack.weapon.charge
+    local full = math.floor(attack.weapon.charge * attack.weapon.pace + 0.5)
     if attack.state == nil then
         local charge = math.min(1, attack.frame / full)
         if is_holding(attack) or attack.frame < 6 then
@@ -632,6 +779,7 @@ function types.smash(attack)
         attack.state = "hit"
         attack.frame = 1
         block(attack, attack.weapon.delay)
+        stamina.use(attack.shooter, attack.weapon.stamina * attack.power)
     end
     local is_over = swing(attack, 7, -math.rad(110) * attack.side, math.rad(30) * attack.side, attack.power)
     if is_over then
@@ -643,16 +791,18 @@ end
 function types.flail(attack)
     local weapon = attack.weapon
     local x, y = get_hand(attack.shooter)
-    attack.again = HIT_AGAIN
+    attack.again = math.floor(HIT_AGAIN * weapon.pace + 0.5)
     block(attack, 3)
     if attack.state == nil then
         if is_holding(attack) or attack.frame < 6 then
+            stamina.use(attack.shooter, weapon.stamina)
             local angle = attack.angle + attack.frame * 0.36 * attack.side
-            local length = get_length(x, y, angle, weapon.reach)
+            local length = get_length(attack, x, y, angle, weapon.reach)
             fly(attack, x + math.cos(angle) * length, y + math.sin(angle) * length, weapon.spin, "flail_head")
         else
             attack.angle = get_aim(attack.shooter)
             attack.x, attack.y = x, y
+            stamina.use(attack.shooter, weapon.throw_stamina)
             set_state(attack, "out")
         end
     end
@@ -678,12 +828,13 @@ function types.boomerang(attack)
     block(attack, 3)
     hide_wand(attack)
     if attack.state == nil then
+        stamina.use(attack.shooter, weapon.stamina)
         set_state(attack, "out")
     end
     attack.state_frame = attack.state_frame + 1
     if attack.state == "out" then
         -- Slows down until it stops, the sum of all frames is its reach.
-        local frames = 24
+        local frames = math.floor(24 * weapon.pace + 0.5)
         local speed = weapon.reach * 2 * (frames - attack.state_frame + 0.5) / (frames * frames)
         local next_x = attack.x + math.cos(attack.angle) * speed
         local next_y = attack.y + math.sin(attack.angle) * speed
@@ -693,17 +844,18 @@ function types.boomerang(attack)
         return false
     end
     -- Like in Terraria, walls don't stop it on the way back.
-    return fly_back(attack, math.min(12, 2 + attack.state_frame * 0.6), 1, "boomerang")
+    return fly_back(attack, math.min(12, 2 + attack.state_frame * 0.6) / weapon.pace, 1, "boomerang")
 end
 
 function types.yoyo(attack)
     local weapon = attack.weapon
     local x, y = get_hand(attack.shooter)
-    attack.again = HIT_AGAIN
+    attack.again = math.floor(HIT_AGAIN * weapon.pace + 0.5)
     block(attack, 3)
     hide_wand(attack)
     if attack.state == nil then
         if (is_holding(attack) or attack.frame < 6) and attack.frame < weapon.spin_frames then
+            stamina.use(attack.shooter, weapon.stamina)
             local target_x, target_y = get_cursor(attack.shooter)
             local dx, dy = target_x - x, target_y - y
             local far = math.max(1, math.sqrt(dx * dx + dy * dy) / weapon.reach)
@@ -720,6 +872,141 @@ function types.yoyo(attack)
     end
     draw_line(attack, "string", x, y, attack.x, attack.y)
     return false
+end
+
+---- Horses
+
+local function get_character_data(player)
+    return EntityGetFirstComponentIncludingDisabled(player, "CharacterDataComponent")
+end
+
+-- Everyone the horse touches is hit. `turn` is 1 if it runs to the right and -1 if it runs to the left.
+local function run_over(attack, x, y, turn, power)
+    y = y + HORSE_Y
+    local targets = find_targets(attack, x, y, HORSE_FRONT)
+    strike(attack, targets, x, y, x + turn * HORSE_FRONT, y, power, attack.angle)
+    strike(attack, targets, x, y, x - turn * HORSE_BACK, y, power, attack.angle)
+end
+
+local function leave_flame(attack, x, y)
+    local last = attack.last_flame
+    if last ~= nil and (last.x - x) ^ 2 + (last.y - y) ^ 2 < FLAME_DISTANCE * FLAME_DISTANCE then
+        return
+    end
+    if attack.flames == nil then
+        -- All flames of a charge together count as one attack, standing in several of them isn't worse.
+        local weapon = setmetatable({ knockback = 0, width = 7 }, { __index = attack.weapon })
+        attack.flames = setmetatable({ weapon = weapon, hits = {}, again = FLAME_AGAIN }, { __index = attack })
+    end
+    attack.last_flame = { x = x, y = y, attack = attack.flames, finish = GameGetFrameNum() + FLAME_FRAMES }
+    table.insert(flames, attack.last_flame)
+    EntityLoad(dir .. "horses/flame.xml", x, y)
+end
+
+local function update_flames()
+    if #flames == 0 then
+        return
+    end
+    local left = {}
+    for _, flame in ipairs(flames) do
+        local attack, x, y = flame.attack, flame.x, flame.y
+        if GameGetFrameNum() < flame.finish and EntityGetIsAlive(attack.shooter) then
+            table.insert(left, flame)
+            strike(attack, find_targets(attack, x, y, 8), x, y - 6, x, y, attack.weapon.flames, -math.pi / 2)
+        end
+    end
+    flames = left
+end
+
+-- Only horses that can fly charge up or down.
+local function get_charge_angle(weapon, aim)
+    if weapon.is_free then
+        return aim
+    end
+    local turn = math.cos(aim) >= 0 and 1 or -1
+    local steep = math.atan2(math.sin(aim), math.abs(math.cos(aim)))
+    steep = math.max(-MAX_ANGLE_UP, math.min(MAX_ANGLE_DOWN, steep))
+    return math.atan2(math.sin(steep), math.cos(steep) * turn)
+end
+
+local function protect(player, frames)
+    local effect = LoadGameEffectEntityTo(player, dir .. "dash_protection.xml")
+    local component = effect and EntityGetFirstComponentIncludingDisabled(effect, "GameEffectComponent")
+    if component ~= nil then
+        ComponentSetValue2(component, "frames", frames)
+    end
+end
+
+local function get_trampler(player, wand)
+    local attack = tramplers[player]
+    if attack == nil or attack.wand ~= wand then
+        attack = { shooter = player, wand = wand, hits = {}, holes = {}, pictures = {}, again = TRAMPLE_AGAIN }
+        tramplers[player] = attack
+    end
+    return attack
+end
+
+function types.charge(attack)
+    local weapon, player = attack.weapon, attack.shooter
+    local frames = math.floor(weapon.reach * 60 / weapon.charge_speed + 0.5)
+    local x, y = EntityGetTransform(player)
+    local is_mine = player == ctx.my_player.entity
+    if attack.frame == 1 then
+        attack.angle = get_charge_angle(weapon, attack.angle)
+        if is_mine then
+            protect(player, frames + PROTECTION_FRAMES)
+        end
+    end
+    local dx, dy = math.cos(attack.angle), math.sin(attack.angle)
+    local turn = dx >= 0 and 1 or -1
+    local is_over = attack.frame >= frames
+    if is_mine then
+        -- The others see where the player is.
+        local character_data = get_character_data(player)
+        if character_data ~= nil then
+            local speed = weapon.charge_speed * (is_over and SPEED_LEFT or 1)
+            ComponentSetValue2(character_data, "mVelocity", dx * speed, dy * speed)
+        end
+    end
+
+    run_over(attack, x, y, turn, 1)
+    -- Two holes above each other, so that the rider fits through.
+    for _, height in ipairs({ HORSE_Y - 4, HORSE_Y + 3 }) do
+        get_length(attack, x, y + height, attack.angle, HORSE_FRONT + weapon.dig / 2)
+    end
+    if weapon.flames ~= nil then
+        leave_flame(attack, x - turn * 6, y + 2)
+    end
+    attack.x, attack.y = x + turn * HORSE_FRONT, y + HORSE_Y
+
+    -- Whoever was hit isn't trampled at the same time.
+    local trampler = get_trampler(player, attack.wand)
+    for entity, frame in pairs(attack.hits) do
+        trampler.hits[entity] = frame
+    end
+    -- It only starts to come back after the charge.
+    stamina.use(player, weapon.stamina / frames)
+    return is_over
+end
+
+-- Returns the angle of the charge of this player, or nil if there is none.
+function melee.get_charge(player)
+    for _, attack in ipairs(attacks) do
+        if attack.shooter == player and attack.weapon.attack == "charge" then
+            return attack.angle
+        end
+    end
+end
+
+-- Has to be called on every frame while a horse runs without charging. `state` has its improved `weapon`, its `element`
+-- and the `bonus` of its spells.
+function melee.trample(player, wand, state, turn)
+    local attack = get_trampler(player, wand)
+    attack.weapon, attack.element, attack.bonus = state.weapon, state.element, state.bonus
+    attack.angle = turn > 0 and 0 or math.pi
+    read_bonus(attack)
+    local x, y = EntityGetTransform(player)
+    run_over(attack, x, y, turn, state.weapon.trample)
 end
 
 ---- All attacks
@@ -762,10 +1049,15 @@ function melee.on_shot(shooter, projectile)
     fighter.last = frame
     fighter.step = fighter.step % 3 + 1
 
-    local _, element = melee.inspect(wand)
+    local held, element = melee.inspect(wand)
+    if held ~= weapon then
+        -- Somebody has switched to something else already.
+        EntityKill(projectile)
+        return
+    end
     local angle = get_aim(shooter)
     local attack = {
-        weapon = weapon,
+        weapon = melee.get_improved(weapon, wand),
         element = element,
         shooter = shooter,
         wand = wand,
@@ -778,9 +1070,15 @@ function melee.on_shot(shooter, projectile)
         x = swing_x,
         y = swing_y,
         hits = {},
+        holes = {},
         pictures = {},
+        bonus = on_hit.get_bonus(on_hit.get_spells(wand), shooter),
     }
     read_projectile(attack)
+    -- Charges, and the ones that depend on how long the button is held, count it by themselves.
+    if not weapon.single and weapon.attack ~= "charge" then
+        stamina.use(shooter, attack.weapon.stamina)
+    end
     table.insert(attacks, attack)
 end
 
@@ -809,6 +1107,15 @@ local function update_attack(attack)
     return is_over
 end
 
+local function update_stamina()
+    local player = player_fns.is_my_player_in_control() and ctx.my_player.entity or nil
+    local wand = player and player_fns.get_active_held_item(player)
+    if wand ~= nil and (wand == 0 or not EntityGetIsAlive(wand) or melee.inspect(wand) == nil) then
+        wand = nil
+    end
+    stamina.update(player, wand)
+end
+
 function melee.update()
     local current = attacks
     attacks = {}
@@ -819,13 +1126,20 @@ function melee.update()
             table.insert(attacks, attack)
         end
     end
+    update_flames()
     show_wands()
+    update_stamina()
 
     -- It would stay invisible if the game was closed during an attack.
     if GameGetFrameNum() % 60 == 23 then
         for shooter, fighter in pairs(fighters) do
             if not EntityGetIsAlive(shooter) then
                 fighters[shooter] = nil
+            end
+        end
+        for shooter, _ in pairs(tramplers) do
+            if not EntityGetIsAlive(shooter) then
+                tramplers[shooter] = nil
             end
         end
         for _, player_data in pairs(ctx.players) do

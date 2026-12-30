@@ -1,8 +1,9 @@
--- Optional boss fights. There is a gate next to every portal to a holy mountain, the fight starts once all living
--- players stand at it. Everyone is moved to an arena in the sky, and comes back through a portal after the fight.
+-- Optional boss fights. There is a gate next to every portal to a holy mountain, the fight starts once somebody has
+-- stood at it for a moment. All living players are moved to an arena that is carved into the bricks next to the holy
+-- mountain, and come back to where they were through a portal after the fight.
 --
--- Everyone's game knows the whole state of the arenas: a fight is started by the first of the living players, and the
--- boss is beaten as soon as anyone sees it die. Doing one of these things twice changes nothing.
+-- Everyone's game knows the whole state of the arenas: a fight is started by whoever stands at the gate, and the boss
+-- is beaten as soon as anyone sees it die. Doing one of these things twice changes nothing.
 
 local dir = "mods/quant.ew/files/system/boss_arenas/"
 
@@ -33,8 +34,10 @@ local GATE_WIDTH, GATE_GROUND = 48, 40
 local GATE_RADIUS = 34
 
 local CHECK_INTERVAL = 10
--- How long everyone has to stand at a gate, in frames.
-local COUNTDOWN = 180
+-- How long somebody has to stand at a gate, in frames.
+local COUNTDOWN = 240
+-- The others aren't told again about it for this many frames.
+local WARNING_INTERVAL = 600
 local EXIT_COUNTDOWN = 90
 -- The boss waits for everyone to arrive.
 local BOSS_DELAY = 90
@@ -42,9 +45,19 @@ local BOSS_DELAY = 90
 local BOSS_MISSING = 420
 -- How much more health it has for every player after the first one.
 local HEALTH_PER_PLAYER = 0.65
--- Players can't fall out of the arena while it's loading. They are let go after this many frames in any case.
+-- Players can't move while an arena is loading. They are brought back if it isn't there after this many frames.
 local MAX_LOADING = 900
+-- Bricks come back if the game of a teammate still has the old version of the place. It's checked this often whether
+-- the room has to be carved again.
+local CARVE_INTERVAL = 30
+-- The world is synced in blocks of this size, so either all or nothing of one is wrong.
+local BLOCK = 128
+local SAMPLE_DISTANCE = 22
 local HINT_DISTANCE = 260
+-- How far the top edges of holy mountains in player_tether.lua are below the ones of the chunks they are in. The last
+-- holy mountain isn't in that list.
+local ROW_TO_HOLY_MOUNTAIN = 174
+local LAST_ROW = 12800
 
 local gui = GuiCreate()
 
@@ -52,8 +65,9 @@ local gui = GuiCreate()
 local gates = {}
 -- `arena` that is being fought in, `since` when, `missing` frames without a boss, `health` it had, from 0 to 1.
 local fight
--- Counts frames: everyone is at the gate of `arena`.
+-- Counts frames: somebody is at the gate of `arena`.
 local gathering = { frames = 0 }
+local last_warning = -WARNING_INTERVAL
 local exit_frames = 0
 local is_moving = false
 local shown_hint = {}
@@ -72,15 +86,18 @@ local function set_done(arena)
     GlobalsSetValue(key("done", arena), "1")
 end
 
--- Where players come back to.
-local function save_way_back(arena, x, y)
-    GlobalsSetValue(key("way_back", arena), math.floor(x) .. "," .. math.floor(y))
+-- Where players come back to. `name` is "way_back" for the gate, everyone knows that place, and "my_way_back" for where
+-- the local player was.
+local function save_way_back(name, arena, x, y)
+    GlobalsSetValue(key(name, arena), math.floor(x) .. "," .. math.floor(y))
 end
 
 local function get_way_back(arena)
-    local x, y = string.match(GlobalsGetValue(key("way_back", arena), ""), "^(-?%d+),(-?%d+)$")
-    if x ~= nil then
-        return tonumber(x), tonumber(y)
+    for _, name in ipairs({ "my_way_back", "way_back" }) do
+        local x, y = string.match(GlobalsGetValue(key(name, arena), ""), "^(-?%d+),(-?%d+)$")
+        if x ~= nil then
+            return tonumber(x), tonumber(y)
+        end
     end
     return ctx.initial_player_pos.x, ctx.initial_player_pos.y
 end
@@ -136,59 +153,128 @@ local function is_ground_below(x, y)
     return (RaytracePlatforms(x, y, x, y + 40))
 end
 
-local function load_room(arena, is_again)
+---- Rooms
+
+local function is_loaded(arena)
+    local x, y = places.get_corner(arena)
+    return DoesWorldExistAt(x, y, x + places.WIDTH, y + places.HEIGHT)
+end
+
+local function is_solid(x, y)
+    return (RaytracePlatforms(x, y, x + 1, y))
+end
+
+-- Returns if there is space everywhere in the room. Platforms don't matter, they are much smaller than a block.
+local function is_carved(arena)
+    if GlobalsGetValue(key("room", arena), "") == "" then
+        return false
+    end
+    local left, top = places.get_corner(arena)
+    local blocks = {}
+    for x = left + places.WALL + 6, left + places.WIDTH - places.WALL - 4, SAMPLE_DISTANCE do
+        for y = top + places.WALL + 6, top + places.HEIGHT - places.WALL - 4, SAMPLE_DISTANCE do
+            local id = math.floor(x / BLOCK) .. "," .. math.floor(y / BLOCK)
+            local block = blocks[id] or { solid = 0, all = 0 }
+            blocks[id] = block
+            block.all = block.all + 1
+            if is_solid(x, y) then
+                block.solid = block.solid + 1
+            end
+        end
+    end
+    for _, block in pairs(blocks) do
+        if block.solid > block.all / 2 then
+            return false
+        end
+    end
+    return true
+end
+
+local function carve(arena)
     local x, y = places.get_corner(arena)
     local room = dir .. "rooms/room_" .. arena
-    LoadPixelScene(room .. ".png", "", x, y, room .. "_background.png", true, true, {}, 50, is_again)
+    -- The picture behind the room stays there, one is enough.
+    local is_first = GlobalsGetValue(key("room", arena), "") == ""
+    GlobalsSetValue(key("room", arena), "1")
+    local background = is_first and room .. "_background.png" or ""
+    LoadPixelScene(room .. ".png", "", x, y, background, true, true, {}, 50, true)
 end
 
 -- Moves the local player far away, and keeps them there until the world around them is loaded.
--- `arena` is nil if it isn't one.
-local function move_player(x, y, arena)
+-- `arena` is nil if it isn't one. `on_failure` is called if there is no way to get there.
+local function move_player(x, y, arena, on_failure)
     if is_moving then
         return
     end
     is_moving = true
     async(function()
-        local loaded_at
+        local carved_at
+        local is_there = false
         for frame = 1, MAX_LOADING do
             local player = ctx.my_player.entity
             if not EntityGetIsAlive(player) then
+                is_there = true
                 break
             end
             EntitySetTransform(player, x, y)
             stop_falling(player)
-            local left, top, right, bottom = x - 40, y - 40, x + 40, y + 40
-            if arena ~= nil then
-                left, top = places.get_corner(arena)
-                right, bottom = left + places.WIDTH, top + places.HEIGHT
-            end
-            if DoesWorldExistAt(math.floor(left), math.floor(top), math.floor(right), math.floor(bottom)) then
-                if arena ~= nil and GlobalsGetValue(key("room", arena), "") == "" then
-                    GlobalsSetValue(key("room", arena), "1")
-                    load_room(arena, false)
-                    loaded_at = frame
-                elseif frame > 5 and is_ground_below(x, y) and (loaded_at == nil or frame > loaded_at + 5) then
+            if arena == nil then
+                local left, top = math.floor(x - 40), math.floor(y - 40)
+                local is_ready = DoesWorldExistAt(left, top, left + 80, top + 80)
+                if is_ready and frame > 5 and (is_ground_below(x, y) or frame > 60) then
+                    is_there = true
                     break
-                elseif arena ~= nil and (loaded_at == nil or frame > loaded_at + 120) then
-                    -- It should be there, but the world was made again.
-                    load_room(arena, true)
-                    loaded_at = frame
-                elseif arena == nil and frame > 60 then
+                end
+            elseif frame > 5 and is_loaded(arena) then
+                if is_carved(arena) and is_ground_below(x, y) then
+                    is_there = true
                     break
+                elseif carved_at == nil or frame > carved_at + CARVE_INTERVAL then
+                    carved_at = frame
+                    carve(arena)
                 end
             end
             wait(1)
         end
         is_moving = false
+        if not is_there and on_failure ~= nil then
+            on_failure()
+        end
     end)
+end
+
+-- Everyone who can see the arena keeps it open, no matter whose version of the world the others get.
+local function update_room()
+    local arena = fight and fight.arena
+    if arena == nil then
+        local x, y = EntityGetTransform(ctx.my_player.entity)
+        arena = x and places.get_arena_at(x, y)
+    end
+    if arena ~= nil and not is_moving and is_loaded(arena) and not is_carved(arena) then
+        carve(arena)
+    end
 end
 
 ---- Fights
 
 local function enter(arena)
     local x, y = places.get_start(arena, get_my_index(get_living_players()) or 1)
-    move_player(x, y, arena)
+    move_player(x, y, arena, function()
+        -- Better than staying inside of a wall.
+        GamePrint("The boss arena didn't load, you are back where you were")
+        set_fight(nil)
+        local back_x, back_y = get_way_back(arena)
+        move_player(back_x, back_y)
+    end)
+end
+
+rpc.opts_reliable()
+rpc.opts_everywhere()
+function rpc.warn(arena)
+    if fight == nil and not is_done(arena) then
+        local name = ctx.rpc_player_data.name or "A teammate"
+        GamePrintImportant(bosses[arena].name, name .. " opens the boss arena, everyone is pulled in")
+    end
 end
 
 rpc.opts_reliable()
@@ -197,10 +283,14 @@ function rpc.start_fight(arena, gate_x, gate_y)
     if fight ~= nil or is_done(arena) then
         return
     end
-    save_way_back(arena, gate_x, gate_y)
+    save_way_back("way_back", arena, gate_x, gate_y + 8)
     set_fight(arena)
     GamePrintImportant(bosses[arena].name, "Beat the boss to get out of the arena")
     if is_living(ctx.my_player) then
+        local x, y = EntityGetTransform(ctx.my_player.entity)
+        if places.get_arena_at(x, y) == nil then
+            save_way_back("my_way_back", arena, x, y)
+        end
         enter(arena)
     end
 end
@@ -217,8 +307,8 @@ end
 
 local function spawn_boss(arena, health_left, players)
     local boss = bosses[arena]
-    local x, y = places.get_center(arena)
-    local entity = EntityLoad(boss.path, x + places.WIDTH / 4, y + places.HEIGHT / 4)
+    local x, y = places.get_boss_start(arena)
+    local entity = EntityLoad(boss.path, x, y)
     local new_game_plus = tonumber(SessionNumbersGetValue("NEW_GAME_PLUS_COUNT")) or 0
     local health = boss.health
         / 25
@@ -226,15 +316,15 @@ local function spawn_boss(arena, health_left, players)
         * (1 + new_game_plus)
         * math.max(1, ctx.proxy_opt.enemy_hp_scale or 1)
     util.set_ent_health(entity, { health * health_left, health })
-    EntityLoad("data/entities/particles/teleportation_target.xml", x + places.WIDTH / 4, y + places.HEIGHT / 4)
+    EntityLoad("data/entities/particles/teleportation_target.xml", x, y)
 end
 
 -- Creatures that the boss has called go away with it.
 local function remove_enemies(arena)
     local x, y = places.get_center(arena)
-    for _, entity in ipairs(EntityGetInRadiusWithTag(x, y, places.WIDTH / 2, "enemy") or {}) do
-        if util.do_i_own(entity) then
-            local enemy_x, enemy_y = EntityGetTransform(entity)
+    for _, entity in ipairs(EntityGetInRadiusWithTag(x, y, places.WIDTH, "enemy") or {}) do
+        local enemy_x, enemy_y = EntityGetTransform(entity)
+        if util.do_i_own(entity) and places.get_arena_at(enemy_x, enemy_y) == arena then
             EntityLoad("data/entities/particles/teleportation_source.xml", enemy_x, enemy_y)
             EntityKill(entity)
         end
@@ -255,9 +345,15 @@ function rpc.beat_boss(arena)
         -- Players can still be in the middle of dying together with the boss.
         wait(30)
         remove_enemies(arena)
-        if ctx.cap.health.revive_at ~= nil and not is_living(ctx.my_player) then
+        -- The run ends if everyone died together with the boss.
+        if
+            ctx.cap.health.revive_at ~= nil
+            and not is_living(ctx.my_player)
+            and ctx.cap.health.is_anyone_alive()
+        then
             local x, y = places.get_exit(arena)
-            if ctx.cap.health.revive_at(x, y) then
+            -- Hearts never move in the "revive where you died" mode.
+            if ctx.cap.health.revive_at(x, y) and not ctx.proxy_opt.revive_on_spot then
                 wait(2)
                 move_player(x, y, arena)
             end
@@ -281,11 +377,11 @@ end
 -- For players who join later.
 rpc.opts_reliable()
 function rpc.sync(done, ways_back, fight_arena)
-    for arena = 1, places.AMOUNT do
+    for arena = 1, places.get_amount() do
         if done[arena] == 1 then
             set_done(arena)
         end
-        if ways_back[arena] ~= "" then
+        if (ways_back[arena] or "") ~= "" then
             GlobalsSetValue(key("way_back", arena), ways_back[arena])
         end
     end
@@ -299,7 +395,7 @@ function module.on_should_send_updates()
         return
     end
     local done, ways_back = {}, {}
-    for arena = 1, places.AMOUNT do
+    for arena = 1, places.get_amount() do
         done[arena] = is_done(arena) and 1 or 0
         ways_back[arena] = GlobalsGetValue(key("way_back", arena), "")
     end
@@ -346,7 +442,7 @@ end
 -- Returns the arena that belongs to a portal, or nil if it doesn't lead to a holy mountain.
 local function get_arena_of_portal(x, y)
     local depth = tether.get_depth(x, y)
-    if depth ~= math.floor(depth) or depth + 1 > places.AMOUNT then
+    if depth ~= math.floor(depth) or depth + 1 > places.get_amount() then
         return
     end
     -- The last one doesn't lead straight down.
@@ -355,10 +451,21 @@ local function get_arena_of_portal(x, y)
     end
 end
 
+-- Holy mountains aren't at the same places in new game plus.
+local function update_rows()
+    local rows = {}
+    for _, top in ipairs(tether.normal_hm_list()) do
+        table.insert(rows, top - ROW_TO_HOLY_MOUNTAIN)
+    end
+    table.insert(rows, LAST_ROW)
+    places.set_rows(rows)
+end
+
 local function find_gates()
     if new_game_plus ~= SessionNumbersGetValue("NEW_GAME_PLUS_COUNT") then
         -- It's another world now.
         new_game_plus = SessionNumbersGetValue("NEW_GAME_PLUS_COUNT")
+        update_rows()
         gates = {}
         shown_hint = {}
     end
@@ -386,33 +493,36 @@ local function find_gates()
     end
 end
 
-local function count_players_at(gate, living)
-    local count = 0
+-- Returns the first of the living players at a gate, everyone agrees on who that is.
+local function find_player_at(gate, living)
     for _, peer_id in ipairs(living) do
         local x, y = EntityGetTransform(ctx.players[peer_id].entity)
-        if (x - gate.x) ^ 2 + (y - gate.y) ^ 2 <= GATE_RADIUS * GATE_RADIUS then
-            count = count + 1
+        if x ~= nil and (x - gate.x) ^ 2 + (y - gate.y) ^ 2 <= GATE_RADIUS * GATE_RADIUS then
+            return peer_id
         end
     end
-    return count
 end
 
 local function update_gates(living)
-    local full
+    local opened, opened_by
     for arena, gate in pairs(gates) do
-        gate.players = count_players_at(gate, living)
-        if #living > 0 and gate.players == #living then
-            full = arena
+        local peer_id = find_player_at(gate, living)
+        if peer_id ~= nil then
+            opened, opened_by = arena, peer_id
         end
     end
-    if full == nil or is_moving or gathering.arena ~= full then
-        gathering = { arena = full, frames = 0 }
+    if opened == nil or is_moving or gathering.arena ~= opened then
+        gathering = { arena = opened, frames = 0 }
+        if opened ~= nil and opened_by == ctx.my_id and GameGetFrameNum() - last_warning > WARNING_INTERVAL then
+            last_warning = GameGetFrameNum()
+            rpc.warn(opened)
+        end
         return
     end
     gathering.frames = gathering.frames + CHECK_INTERVAL
-    if gathering.frames >= COUNTDOWN and living[1] == ctx.my_id then
+    if gathering.frames >= COUNTDOWN and opened_by == ctx.my_id then
         gathering = { frames = 0 }
-        rpc.start_fight(full, gates[full].x, gates[full].y)
+        rpc.start_fight(opened, gates[opened].x, gates[opened].y)
     end
 end
 
@@ -436,7 +546,7 @@ local function update_exit(living)
     if exit_frames >= EXIT_COUNTDOWN then
         exit_frames = 0
         local back_x, back_y = get_way_back(arena)
-        move_player(back_x, back_y + 8)
+        move_player(back_x, back_y)
     end
 end
 
@@ -476,7 +586,7 @@ local function draw(living)
     GuiOptionsAdd(gui, GUI_OPTION.NonInteractive)
     for arena, gate in pairs(gates) do
         if is_on_screen(gate.x, gate.y) then
-            local status = string.format("%d of %d players are here", gate.players or 0, #living)
+            local status = #living > 1 and "Stand here, everyone is pulled in" or "Stand here"
             if gathering.arena == arena then
                 status = "The fight starts in " .. seconds_left(gathering.frames, COUNTDOWN)
             end
@@ -497,13 +607,16 @@ local function show_hint()
     for arena, gate in pairs(gates) do
         if not shown_hint[arena] and x ~= nil and (gate.x - x) ^ 2 + (gate.y - y) ^ 2 < HINT_DISTANCE ^ 2 then
             shown_hint[arena] = true
-            GamePrint("There is a boss arena at the red gate. It opens when everyone stands there")
+            GamePrint("There is a boss arena at the red gate. Everyone is pulled in when somebody stands there")
         end
     end
 end
 
 function module.on_world_update()
     local living = get_living_players()
+    if GameGetFrameNum() % CARVE_INTERVAL == 14 then
+        update_room()
+    end
     if GameGetFrameNum() % CHECK_INTERVAL == 6 then
         find_gates()
         if fight ~= nil then
@@ -521,5 +634,11 @@ function module.on_world_update()
         wand_offer.update(player_fns.is_my_player_in_control() and ctx.my_player.entity or nil)
     end
 end
+
+ctx.cap.boss_arenas = {
+    is_fighting = function()
+        return fight ~= nil
+    end,
+}
 
 return module

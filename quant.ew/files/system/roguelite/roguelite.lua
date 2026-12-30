@@ -10,6 +10,8 @@ local stats = dofile_once("mods/quant.ew/files/core/player_stats.lua")
 local tether = dofile_once("mods/quant.ew/files/system/player_tether/player_tether.lua")
 local wands = dofile_once(dir .. "wands.lua")
 local wand_offer = dofile_once(dir .. "wand_offer.lua")
+local perk_offer = dofile_once(dir .. "perk_offer.lua")
+local perk_discard = dofile_once(dir .. "perk_discard.lua")
 
 local module = {}
 
@@ -28,29 +30,8 @@ local BOSS_FILES = { "/boss_fish/fish_giga", "/boss_gate/gate_monster_" }
 
 local SPELL_LEVEL = 2
 
--- Useful for everyone, and without anything that could ruin the run.
-local STARTING_PERKS = {
-    "BREATH_UNDERWATER",
-    "CRITICAL_HIT",
-    "FASTER_LEVITATION",
-    "HOVER_BOOST",
-    "IRON_STOMACH",
-    "ITEM_RADAR",
-    "LOW_HP_DAMAGE_BOOST",
-    "LOW_RECOIL",
-    "MOVEMENT_FASTER",
-    "PROTECTION_ELECTRICITY",
-    "PROTECTION_EXPLOSION",
-    "PROTECTION_FIRE",
-    "PROTECTION_MELEE",
-    "PROTECTION_RADIOACTIVITY",
-    "REPELLING_CAPE",
-    "SAVING_GRACE",
-    "SHIELD",
-    "STAINLESS_ARMOUR",
-    "STRONG_KICK",
-    "WAND_RADAR",
-}
+-- Loaded later, it needs other systems.
+local classes
 
 local gui = GuiCreate()
 
@@ -226,26 +207,6 @@ local function apply_to_new_player(player)
     end
 end
 
-local function give_perks(player, amount, seed_x, seed_y)
-    dofile_once("data/scripts/perks/perk.lua")
-    local banned = "," .. string.gsub(ctx.proxy_opt.perk_ban_list or "", "%s", "") .. ","
-    local available = {}
-    for _, perk in ipairs(STARTING_PERKS) do
-        if
-            not string.find(banned, "," .. perk .. ",", 1, true)
-            and get_perk_with_id(perk_list, perk) ~= nil
-            and not GameHasFlagRun(get_perk_picked_flag_name(perk))
-        then
-            table.insert(available, perk)
-        end
-    end
-    SetRandomSeed(seed_x + 53, seed_y + 11)
-    for _ = 1, math.min(amount, #available) do
-        local perk = table.remove(available, Random(1, #available))
-        perk_pickup(nil, player, perk, true, false, true)
-    end
-end
-
 local function give_gifts(player)
     local x, y = EntityGetTransform(player)
     local seed_x, seed_y = stats.get_seed()
@@ -261,9 +222,7 @@ local function give_gifts(player)
             GamePickUpInventoryItem(player, CreateItemActionEntity(spell, x, y), false)
         end
     end
-    if value("start_perk") > 0 then
-        give_perks(player, value("start_perk"), seed_x, seed_y)
-    end
+    perk_offer.start(value("start_perk"))
     CrossCall("ew_api_force_send_inventory")
 end
 
@@ -337,6 +296,9 @@ end
 
 function module.on_world_update()
     draw_coins()
+    if ctx.proxy_opt.classes and classes == nil then
+        classes = dofile_once("mods/quant.ew/files/system/classes/classes.lua")
+    end
 
     local player = ctx.my_player.entity
     local can_act = is_alive_and_well(player)
@@ -358,7 +320,12 @@ function module.on_world_update()
         give_gifts(player)
     end
     local is_watching_others = ctx.spectating_over_peer_id ~= nil and ctx.spectating_over_peer_id ~= ctx.my_id
-    wand_offer.update(can_act and not is_watching_others and player or nil)
+    local chooser = can_act and not is_watching_others and player or nil
+    wand_offer.update(chooser)
+    -- One menu after another.
+    local is_other_menu_open = wand_offer.is_pending() or (classes ~= nil and classes.is_choosing())
+    perk_offer.update(not is_other_menu_open and chooser or nil)
+    perk_discard.update(chooser)
 end
 
 return module

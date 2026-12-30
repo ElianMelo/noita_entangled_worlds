@@ -8,7 +8,9 @@
 
         <AnimalAIComponent
             creature_detection_check_every_x_frames="30"
-            attack_dash_damage="0.3"
+            attack_melee_damage_min="0.1"
+            attack_melee_damage_max="0.2"
+            attack_dash_damage="0.15"
             needs_food="0"
             aggressiveness_min="100"
             aggressiveness_max="100"
@@ -39,6 +41,18 @@
         value_string=""
         value_int="0"
         value_float="0">
+    </VariableStorageComponent>
+
+    <VariableStorageComponent
+        _tags="ew_synced_var"
+        name="ew_on_hit_spells"
+        value_string="">
+    </VariableStorageComponent>
+
+    <VariableStorageComponent
+        _tags="ew_synced_var"
+        name="ew_item_level"
+        value_int="1">
     </VariableStorageComponent>
 
     <LuaComponent

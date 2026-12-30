@@ -1,9 +1,10 @@
--- "Revive where you died" mode: a dead player leaves a marker at the place of death,
--- and is revived there once a living teammate has stood next to it for long enough.
--- There are also two optional ways to revive someone who is too far away, both use holy mountains:
--- - revive_at_checkpoint: dead players come back as soon as a living teammate enters the portal to one.
--- - revive_in_safe_room: the marker moves to a living teammate who is in one.
--- The marker also moves to the closest teammate if nobody can get to it, so that it never gets stuck.
+-- "Revive where you died" mode: a dead player leaves a heart at the place of death, and it always stays there. The user
+-- asked for that, hearts that moved to teammates got stuck in places. There are two ways to come back:
+-- - at the heart, once a living teammate has stood next to it for long enough.
+-- - at the last safe point, by pressing a button. That's possible after some time, and works from everywhere. The safe
+--   point is the last holy mountain this player has been in, or the start of the world.
+--
+-- Both only work while somebody else is alive and still in the game. The run ends when everyone is dead.
 --
 -- The dead player's own game decides when the revive happens, everyone else only gets told the progress.
 
@@ -25,38 +26,30 @@ local MARKER_HEIGHT = 6
 -- Progress is lost slower than it's gained, so being knocked away for a moment doesn't start it over.
 local DECAY_PER_FRAME = 0.5
 local PROGRESS_SEND_INTERVAL = 6
--- Portals move players right away, this only makes sure that they have really arrived, in frames.
-local PORTAL_DELAY = 10
--- Players who were just revived can appear in a holy mountain too, but they didn't enter a portal.
-local JUST_REVIVED_FRAMES = 60
--- How long a teammate has to be in a holy mountain before the marker moves there, in frames.
-local SAFE_ROOM_DELAY = 60
--- The marker doesn't move away from teammates who are at most this far, as they could be on their way to it.
-local KEEP_MARKER_RADIUS = 600
--- The marker moves once nobody could get back to it for this long, in frames.
-local LOST_DELAY = 120
--- A teammate who has been this close to the marker for this many frames without getting to it is blocked by something.
-local BLOCKED_RADIUS = 200
-local BLOCKED_FRAMES = 600
--- The marker only moves to teammates who have ground this close below them, so that it doesn't fall out of their reach.
-local MAX_LANDING_DROP = 40
--- It doesn't wait longer than this for them to land, in frames.
-local MAX_LANDING_WAIT = 300
 -- Dead players see their own heart for this long before the camera moves to a teammate, in frames.
 local SPECTATE_DELAY = 120
+local DEFAULT_SELF_REVIVE_TIME = 30
+local DEFAULT_KEY = 21 -- R
+local GAMEPAD_BUTTON = 23 -- A
+-- Saved with the world, there is one for every new game plus.
+local SAFE_POINT = "ew_safe_point_"
+local SAFE_POINT_INTERVAL = 15
+-- Players who come back far away are held in place until the world around them is there, but not longer than this many
+-- frames.
+local MIN_LOADING = 5
+local MAX_LOADING = 1200
+local LOADED_RADIUS = 40
+-- How far away from the place of the revive a free one is looked for.
+local MAX_SPACE_DISTANCE = 48
+local SPACE_STEP = 8
 
 local gui = GuiCreate()
 
 local progress_frames = 0
 local last_sent_progress = 0
-local death_frame = 0
-local lost_frames = 0
-local blocked_frames = 0
-local landing_wait = 0
--- peer id -> { id = holy mountain the player is in, since = frame, used_portal = did they get there by themselves }
-local in_holy_mountain = {}
--- peer id -> frame
-local last_seen_dead = {}
+-- nil if this player isn't dead.
+local death_frame
+local wants_self_revive = false
 
 local function frames_to_revive()
     return math.max(1, (ctx.proxy_opt.revive_time or 3) * 60)
@@ -84,21 +77,21 @@ local function can_revive(peer_id, player_data)
         and (player_data.status == nil or player_data.status.is_alive)
 end
 
--- Returns peer id, distance and position of the closest living teammate that passes the check.
-local function find_closest_teammate(x, y, check)
-    local closest, closest_distance, closest_x, closest_y = nil, math.huge, nil, nil
+-- Returns peer id and distance of the closest living teammate.
+local function find_closest_teammate(x, y)
+    local closest, closest_distance = nil, math.huge
     for peer_id, player_data in pairs(ctx.players) do
         if can_revive(peer_id, player_data) then
             local px, py = EntityGetTransform(player_data.entity)
-            if px ~= nil and (check == nil or check(px, py)) then
+            if px ~= nil then
                 local distance = math.sqrt((px - x) ^ 2 + (py - y) ^ 2)
                 if distance < closest_distance then
-                    closest, closest_distance, closest_x, closest_y = peer_id, distance, px, py
+                    closest, closest_distance = peer_id, distance
                 end
             end
         end
     end
-    return closest, closest_distance, closest_x, closest_y
+    return closest, closest_distance
 end
 
 local function is_teammate_near(x, y)
@@ -133,179 +126,155 @@ function module.update_dead_player()
     return progress_frames >= frames_to_revive()
 end
 
--- Every holy mountain revives a player only once, so that waiting in one doesn't make the others immortal.
-local function checkpoint_used_key(holy_mountain)
-    return "ew_checkpoint_used_" .. SessionNumbersGetValue("NEW_GAME_PLUS_COUNT") .. "_" .. holy_mountain
+---- The safe point
+
+local function safe_point_key()
+    return SAFE_POINT .. SessionNumbersGetValue("NEW_GAME_PLUS_COUNT")
 end
 
--- Portals are the only regular way into holy mountains, so appearing in one means that a portal was entered.
-local function track_holy_mountains()
-    local frame = GameGetFrameNum()
-    for peer_id, player_data in pairs(ctx.players) do
-        if not can_revive(peer_id, player_data) then
-            last_seen_dead[peer_id] = frame
-        end
-        local x, y = EntityGetTransform(player_data.entity)
-        if x ~= nil then
-            local holy_mountain = tether.get_holy_mountain(x, y)
-            local last = in_holy_mountain[peer_id]
-            if holy_mountain == nil then
-                in_holy_mountain[peer_id] = nil
-            elseif last == nil or last.id ~= holy_mountain then
-                in_holy_mountain[peer_id] = {
-                    id = holy_mountain,
-                    since = frame,
-                    used_portal = frame - (last_seen_dead[peer_id] or -math.huge) > JUST_REVIVED_FRAMES,
-                }
-            end
-        end
-    end
+local function read_safe_point()
+    local place, x, y = string.match(GlobalsGetValue(safe_point_key(), ""), "^(.-);(-?%d+);(-?%d+)$")
+    return place, tonumber(x), tonumber(y)
 end
 
--- Position of a living teammate who has been in a holy mountain for some time, if it passes the check.
-local function find_teammate_in_holy_mountain(min_frames, check)
-    for peer_id, player_data in pairs(ctx.players) do
-        local place = in_holy_mountain[peer_id]
-        if
-            place ~= nil
-            and GameGetFrameNum() - place.since >= min_frames
-            and can_revive(peer_id, player_data)
-            and check(place)
-        then
-            local x, y = EntityGetTransform(player_data.entity)
-            if x ~= nil and tether.get_holy_mountain(x, y) == place.id then
-                return x, y, place.id
-            end
-        end
-    end
-end
-
--- Has to be called every frame while the local player is dead.
--- Returns the position to revive them at once a teammate has entered a portal.
-function module.update_checkpoint()
-    if not ctx.proxy_opt.revive_at_checkpoint then
+-- It's where the player first stood in a holy mountain. That's the side with the portal, the other one collapses when
+-- somebody leaves.
+local function update_safe_point()
+    if GameGetFrameNum() % SAFE_POINT_INTERVAL ~= 0 or not player_fns.is_my_player_in_control() then
         return
     end
-    local x, y, holy_mountain = find_teammate_in_holy_mountain(PORTAL_DELAY, function(place)
-        return place.used_portal
-            and place.since >= death_frame
-            and GlobalsGetValue(checkpoint_used_key(place.id), "") == ""
-    end)
-    if x == nil then
-        return
-    end
-    GlobalsSetValue(checkpoint_used_key(holy_mountain), "1")
-    return x, y
-end
-
--- Is a living teammate so close to the marker that they could be on their way to it?
-local function is_teammate_coming(x, y)
-    local marker_place = tether.get_holy_mountain(x, y)
-    local marker_depth = tether.get_depth(x, y)
-    local closest = find_closest_teammate(x, y, function(px, py)
-        local place = tether.get_holy_mountain(px, py)
-        if place ~= nil then
-            return place == marker_place
-        end
-        return tether.get_depth(px, py) <= marker_depth
-            and (px - x) ^ 2 + (py - y) ^ 2 <= KEEP_MARKER_RADIUS * KEEP_MARKER_RADIUS
-    end)
-    return closest ~= nil
-end
-
-rpc.opts_reliable()
-rpc.opts_everywhere()
-function rpc.move_marker(x, y)
-    local marker = ctx.rpc_player_data.entity
-    if EntityGetIsAlive(marker) and EntityHasTag(marker, "ew_notplayer") then
-        EntitySetTransform(marker, x, y)
-        GamePrint((ctx.rpc_player_data.name or "A teammate") .. "'s heart moved to where it can be reached")
-    end
-end
-
--- Position of a living teammate in a holy mountain, if the marker should be there with them.
-local function find_safe_room(x, y)
-    if ctx.proxy_opt.revive_in_safe_room and not is_teammate_coming(x, y) then
-        return find_teammate_in_holy_mountain(SAFE_ROOM_DELAY, function()
-            return true
-        end)
-    end
-end
-
--- Position of the closest living teammate, if nobody can get to the marker.
-local function find_teammate_if_stuck(x, y)
-    local closest, distance = find_closest_teammate(x, y)
-    if closest == nil then
-        return
-    end
-
-    local marker_depth = tether.get_depth(x, y)
-    local can_get_back = find_closest_teammate(x, y, function(px, py)
-        return tether.get_depth(px, py) <= marker_depth
-    end)
-    if can_get_back ~= nil then
-        lost_frames = 0
-    else
-        lost_frames = lost_frames + 1
-    end
-
-    if distance <= BLOCKED_RADIUS then
-        blocked_frames = blocked_frames + 1
-    end
-
-    if lost_frames < LOST_DELAY and blocked_frames < BLOCKED_FRAMES then
-        return
-    end
-    local marker_place = tether.get_holy_mountain(x, y)
-    local _, _, new_x, new_y = find_closest_teammate(x, y, function(px, py)
-        local place = tether.get_holy_mountain(px, py)
-        return place == nil or place == marker_place or ctx.proxy_opt.revive_in_safe_room
-    end)
-    return new_x, new_y
-end
-
-local function find_ground(x, y)
-    local left, top = math.floor(x), math.floor(y)
-    if DoesWorldExistAt(left - 1, top, left + 1, top + MAX_LANDING_DROP) then
-        local did_hit, _, hit_y = RaytraceSurfacesAndLiquiform(x, y, x, y + MAX_LANDING_DROP)
-        if did_hit then
-            return hit_y
-        end
-    end
-end
-
--- Has to be called every frame while the local player is dead. Moves the marker to where it can be reached.
-function module.update_marker_place()
     local x, y = EntityGetTransform(ctx.my_player.entity)
-    if x == nil then
+    local place = x and tether.get_holy_mountain(x, y)
+    if place == nil or place == read_safe_point() then
         return
     end
-    -- Somebody has reached it. It would lose its progress by moving, for example at the edge of a holy mountain.
-    if is_teammate_near(x, y) then
-        lost_frames = 0
-        blocked_frames = 0
-        landing_wait = 0
-        return
+    local character_data = EntityGetFirstComponentIncludingDisabled(ctx.my_player.entity, "CharacterDataComponent")
+    if character_data ~= nil and ComponentGetValue2(character_data, "is_on_ground") then
+        GlobalsSetValue(safe_point_key(), place .. ";" .. math.floor(x) .. ";" .. math.floor(y))
     end
-    local stuck_x, stuck_y = find_teammate_if_stuck(x, y)
-    local new_x, new_y = find_safe_room(x, y)
-    if new_x == nil then
-        new_x, new_y = stuck_x, stuck_y
-    end
-    if new_x == nil then
-        landing_wait = 0
-        return
-    end
-    local ground_y = find_ground(new_x, new_y)
-    if ground_y ~= nil then
-        new_y = ground_y - MARKER_HEIGHT
-    elseif landing_wait < MAX_LANDING_WAIT then
-        landing_wait = landing_wait + 1
-        return
-    end
-    module.reset_progress()
-    rpc.move_marker(new_x, new_y)
 end
+
+-- Returns the position, and what it's called.
+function module.get_safe_point()
+    local place, x, y = read_safe_point()
+    if place ~= nil then
+        return x, y, "the last Holy Mountain"
+    end
+    -- ctx.initial_player_pos is where the save was loaded, that can be anywhere.
+    return tonumber(MagicNumbersGetValue("DESIGN_PLAYER_START_POS_X")) or 227,
+        tonumber(MagicNumbersGetValue("DESIGN_PLAYER_START_POS_Y")) or -85,
+        "the start"
+end
+
+-- In seconds, 0 if the player can come back by themselves now.
+local function get_time_left()
+    local frames = (ctx.proxy_opt.self_revive_time or DEFAULT_SELF_REVIVE_TIME) * 60
+    return math.max(0, math.ceil((frames - (GameGetFrameNum() - (death_frame or 0))) / 60))
+end
+
+-- Everyone who is alive is pulled into the arena, so coming back by themselves would make players immortal there.
+-- Winning the fight revives them.
+local function is_boss_fight()
+    return ctx.cap.boss_arenas ~= nil and ctx.cap.boss_arenas.is_fighting()
+end
+
+local function can_self_revive()
+    return get_time_left() == 0 and not is_boss_fight() and ctx.cap.health.is_anyone_alive()
+end
+
+local function get_key()
+    return tonumber(ModSettingGet("quant.ew.rebind_self_revive") or DEFAULT_KEY) or DEFAULT_KEY
+end
+
+local function is_button_pressed()
+    if ctx.is_texting then
+        return false
+    end
+    return InputIsKeyJustDown(get_key())
+        or (not ModSettingGet("quant.ew.no_gamepad") and InputIsJoystickButtonJustDown(0, GAMEPAD_BUTTON))
+end
+
+-- Has to be called every frame while the local player is dead. Returns true once they come back at the safe point.
+function module.update_self_revive()
+    if death_frame == nil then
+        -- The game was closed while they were dead.
+        death_frame = GameGetFrameNum()
+    end
+    local is_wanted = (wants_self_revive or is_button_pressed()) and can_self_revive()
+    wants_self_revive = false
+    return is_wanted
+end
+
+---- Coming back
+
+local function is_solid(x, y)
+    return (RaytracePlatforms(x, y, x + 1, y))
+end
+
+local function is_free(x, y)
+    for dx = -3, 3, 3 do
+        for dy = -10, 3 do
+            if is_solid(x + dx, y + dy) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+-- Returns the closest place where a player fits, or nil if there isn't any.
+local function find_space(x, y)
+    for distance = 0, MAX_SPACE_DISTANCE, SPACE_STEP do
+        for dy = -distance, distance, SPACE_STEP do
+            for dx = -distance, distance, SPACE_STEP do
+                if math.max(math.abs(dx), math.abs(dy)) == distance and is_free(x + dx, y + dy) then
+                    return x + dx, y + dy
+                end
+            end
+        end
+    end
+end
+
+local function put_player(entity, x, y)
+    EntitySetTransform(entity, x, y)
+    local character_data = EntityGetFirstComponentIncludingDisabled(entity, "CharacterDataComponent")
+    if character_data ~= nil then
+        ComponentSetValue2(character_data, "mVelocity", 0, 0)
+    end
+end
+
+local function is_loaded(x, y)
+    local left, top = math.floor(x - LOADED_RADIUS), math.floor(y - LOADED_RADIUS)
+    return DoesWorldExistAt(left, top, left + 2 * LOADED_RADIUS, top + 2 * LOADED_RADIUS)
+end
+
+-- Has to be called right after a revive. Dead players can watch somebody far away, so the world around them might not
+-- be there yet, which would let them fall through it. `on_ready` is called once they can move.
+function module.settle(x, y, on_ready)
+    local entity = ctx.my_player.entity
+    async(function()
+        for frame = 1, MAX_LOADING do
+            if ctx.my_player.entity ~= entity or not EntityGetIsAlive(entity) then
+                return
+            end
+            if frame > MIN_LOADING and is_loaded(x, y) then
+                break
+            end
+            put_player(entity, x, y)
+            wait(1)
+        end
+        local free_x, free_y = find_space(x, y)
+        if free_x == nil then
+            -- Being stuck inside of a wall is worse than a small hole, even in a holy mountain.
+            free_x, free_y = x, y
+            rpc.clear_revive_spot(math.floor(x), math.floor(y))
+        end
+        put_player(entity, free_x, free_y)
+        on_ready()
+    end)
+end
+
+---- Watching teammates
 
 -- Has to be called every frame while the local player is dead.
 -- Moves the camera to the closest living teammate, unless the player has picked who to watch.
@@ -313,7 +282,7 @@ function module.update_spectating()
     if
         ModSettingGet("quant.ew.auto_spectate") == false
         or spectate.was_picked
-        or GameGetFrameNum() - death_frame < SPECTATE_DELAY
+        or GameGetFrameNum() - (death_frame or 0) < SPECTATE_DELAY
     then
         return
     end
@@ -333,35 +302,19 @@ end
 
 function module.on_death()
     death_frame = GameGetFrameNum()
+    wants_self_revive = false
     spectate.was_picked = false
     module.reset_progress()
 end
 
--- The world around a far away checkpoint might not be there right after the revive, which lets the player fall through.
-function module.prevent_falling(x, y)
-    async(function()
-        wait(40)
-        local entity = ctx.my_player.entity
-        if not EntityGetIsAlive(entity) or EntityHasTag(entity, "ew_notplayer") then
-            return
-        end
-        local _, current_y = EntityGetTransform(entity)
-        if current_y > y + 40 then
-            EntitySetTransform(entity, x, y)
-            local character_data = EntityGetFirstComponentIncludingDisabled(entity, "CharacterDataComponent")
-            if character_data ~= nil then
-                ComponentSetValue2(character_data, "mVelocity", 0, 0)
-            end
-        end
-    end)
+function module.on_revive()
+    death_frame = nil
+    module.reset_progress()
 end
 
--- Called on death, on revive and when the marker moves, so that nothing carries over to the next place.
+-- So that nothing carries over to the next death.
 function module.reset_progress()
     progress_frames = 0
-    lost_frames = 0
-    blocked_frames = 0
-    landing_wait = 0
     last_sent_progress = 0
     ctx.my_player.revive_progress = 0
     rpc.reset_progress()
@@ -412,19 +365,7 @@ end
 
 local function draw_hint()
     local seconds = ctx.proxy_opt.revive_time or 3
-    local text = "You died. A teammate can revive you by standing next to your heart for " .. seconds .. "s"
-    if ctx.proxy_opt.revive_at_checkpoint then
-        text = text .. ", or by entering the next portal"
-    end
-    local lines = { text }
-    if ctx.proxy_opt.revive_in_safe_room then
-        table.insert(
-            lines,
-            "Your heart moves to teammates in a Holy Mountain, or to the closest one if nobody can reach it"
-        )
-    else
-        table.insert(lines, "Your heart moves to the closest teammate if nobody can reach it")
-    end
+    local lines = { "You died. A teammate can revive you by standing next to your heart for " .. seconds .. "s" }
     local keys = "',' and '.' to switch players, '/' for your heart"
     if GameGetIsGamepadConnected() then
         keys = "d-pad left and right to switch players"
@@ -442,8 +383,33 @@ local function draw_hint()
     end
 end
 
+local function draw_self_revive()
+    local _, _, place = module.get_safe_point()
+    local text
+    if not ctx.cap.health.is_anyone_alive() then
+        text = "Nobody is alive, so nobody can come back"
+    elseif is_boss_fight() then
+        text = "You come back when the boss is beaten, or when a teammate gets to your heart"
+    elseif can_self_revive() then
+        local button = get_key() == DEFAULT_KEY and "R" or "your revive button"
+        if GameGetIsGamepadConnected() then
+            button = "A"
+        end
+        text = "[Press " .. button .. " to come back at " .. place .. "]"
+    else
+        text = "You can come back at " .. place .. " in " .. get_time_left() .. "s"
+    end
+    local w, h = GuiGetScreenDimensions(gui)
+    local x, y = (w - GuiGetTextDimensions(gui, text)) / 2, h * 0.78
+    if not can_self_revive() then
+        GuiText(gui, x, y, text)
+    elseif GuiButton(gui, 1, x, y, text) then
+        wants_self_revive = true
+    end
+end
+
 function module.on_world_update()
-    track_holy_mountains()
+    update_safe_point()
     GuiStartFrame(gui)
     GuiZSet(gui, 11)
     if GameHasFlagRun("ending_game_completed") then
@@ -456,6 +422,7 @@ function module.on_world_update()
     end
     if GameHasFlagRun("ew_flag_notplayer_active") then
         draw_hint()
+        draw_self_revive()
     end
 end
 

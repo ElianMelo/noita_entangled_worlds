@@ -100,30 +100,30 @@ local_health_desc_1 = Todo jogador tem a própria vida, partida termina quando t
 local_health_desc_2 = Tem uma mecânica de reviver.
 Health-percent-lost-on-reviving = Porcentagem de vida máxima perdida ao reviver
 global_hp_loss = Perder vida globalmente
-revive_on_spot_desc = Jogadores mortos revivem no lugar onde morreram, depois que um colega vivo ficar ao lado deles por tempo suficiente. Eles voltam com a vida inicial, e não perdem vida máxima. Se ninguém conseguir chegar a um coração, ele vai até o colega mais próximo.
+revive_on_spot_desc = Jogadores mortos deixam um coração no lugar onde morreram, e ele nunca sai de lá. Um colega vivo pode revivê-los ficando ao lado dele por tempo suficiente. Se ninguém vier, eles podem voltar sozinhos depois de um tempo, na última Montanha Sagrada em que estiveram, ou no começo. Eles voltam com a vida inicial, e não perdem vida máxima. Isso só funciona enquanto outro jogador estiver vivo: quando o último morre, a partida termina.
 revive_time = Segundos para reviver
-revive_at_checkpoint = Reviver automaticamente quando um colega entrar no portal para uma Montanha Sagrada
-revive_at_checkpoint_desc = Os jogadores mortos voltam na hora ao lado desse colega, não importa a distância em que morreram. Cada Montanha Sagrada pode fazer isso uma vez para cada jogador.
+self_revive_time = Segundos até os jogadores mortos poderem voltar sozinhos
+self_revive_time_desc = Depois desse tempo, eles podem apertar R para voltar na última Montanha Sagrada em que estiveram, ou no começo. Não é possível durante uma luta contra um chefe, nem quando mais ninguém está vivo. A tecla pode ser trocada nas configurações do mod no Noita.
 gun_drops = Inimigos com armas podem largá-las
-gun_drops_desc = Hiisi com rifles, espingardas e rifles de precisão às vezes largam a arma ao morrer. Ela funciona como uma varinha, e cada tiro gasta mana.
+gun_drops_desc = Hiisi com armas às vezes largam a arma ao morrer: rifles, espingardas, rifles de precisão, pistolas, submetralhadoras e revólveres. Cada arma tem sua própria cadência e um pente, aperte R para recarregar. As armas largadas em fases mais avançadas causam mais dano. Só aceitam feitiços que modificam tiros. Com as classes ativadas, eles deixam bolsas em vez de armas.
 gun_drop_chance = Chance de largar
-mage_with_a_gun = Mago com uma arma
-mage_with_a_gun_desc = As armas largadas vêm com 3 a 8 espaços, uma aparência aleatória, e tiros normais ou de um dos 13 elementos, como fogo, eletricidade ou buraco negro. Aperte B com uma arma na mão para comprar acessórios para ela com ouro. A tecla pode ser trocada nas configurações do mod no Noita.
+pets = Mascotes
+pets_desc = Cada jogador tem um cavalo que o segue, e que voa quando não consegue andar. É só visual. Aperte P para esconder ou chamar o seu. A tecla pode ser trocada nas configurações do mod no Noita.
 drop_gold = Permitir largar ouro para os companheiros
 drop_gold_desc = Aperte H para largar 10 de ouro, ou segure para largar mais. Quem encostar no ouro primeiro fica com ele. A tecla pode ser trocada nas configurações do mod, no Noita.
 custom_potions = Poções personalizadas
 custom_potions_desc = Adiciona dois líquidos novos às poções aleatórias. Susto: quem encostar leva um susto com um rosto assustador e um barulho alto. Cura: recupera a vida de quem encostar.
 custom_potion_chance = Chance de poções aleatórias serem personalizadas
 classes = Classes
-classes_desc = No começo da partida, cada um escolhe uma classe e depois só recebe opções feitas para ela. Guerreiro: oito tipos de armas corpo a corpo, uma investida (Q), muito mais vida e menos dano recebido. Mago: varinhas e feitiços mais fortes. Atirador: armas de fogo e acessórios para elas. Invocador: cajados que chamam criaturas para lutar por você. Os perks das Montanhas Sagradas também são escolhidos para a sua classe. A classe não pode ser trocada durante a partida.
+classes_desc = No começo da partida, cada um escolhe uma classe e depois só recebe opções feitas para ela. Guerreiro: oito tipos de armas corpo a corpo que também quebram blocos, peças para elas (B), uma investida (Q), muito mais vida e menos dano recebido. Os ataques gastam fôlego. Mago: varinhas e feitiços mais fortes. Atirador: armas de fogo com elementos como fogo, eletricidade ou buraco negro, aparências, e acessórios para elas. Invocador: cajados que chamam criaturas para lutar por você. Domador de cavalos: seis raças de cavalos para montar, que atropelam os inimigos, e nada machuca você durante a investida. As armas causam pouco dano no começo, compre mais dano e peças para elas (B). Os outros feitiços em armas corpo a corpo, cajados e cavalos são lançados a cada acerto. Os perks das Montanhas Sagradas também são escolhidos para a sua classe. Os inimigos deixam bolsas com algo para a classe de quem abrir. A classe não pode ser trocada durante a partida.
+class_drop_chance = Chance de inimigos deixarem uma bolsa
+class_drop_chance_desc = Existe só uma bolsa para o time todo, e quem abrir recebe algo para a sua classe: uma arma corpo a corpo, um cajado, uma varinha, um feitiço, um cavalo ou uma arma de fogo. Dá para jogar o item para um colega. Inimigos fortes deixam bolsas duas vezes mais, e chefes sempre. Inimigos com armas usam a chance de largar armas, se ela for maior.
 boss_arenas = Arenas de chefe
-boss_arenas_desc = Cada fase ganha um portão para uma arena de chefe, perto do portal da Montanha Sagrada. A luta começa quando todos os jogadores vivos estão no portão. Os chefes ficam mais fortes a cada fase e com mais jogadores. Vencer dá ouro e um item novo para cada um escolher, e revive quem morreu. Dá para pular as arenas.
+boss_arenas_desc = Cada fase ganha um portão para uma arena de chefe, perto do portal da Montanha Sagrada. Basta um jogador no portão para começar a luta, e todos os jogadores vivos são puxados para a arena. Os chefes ficam mais fortes a cada fase e com mais jogadores. Vencer dá ouro e um item novo para cada um escolher, e revive quem morreu. Dá para pular as arenas.
 sell_items = Permitir vender itens e poções
 sell_items_desc = Segure G por um segundo para vender por ouro a varinha, a poção ou o item que está na sua mão. A tecla pode ser trocada nas configurações do mod, no Noita.
 sell_price_percent = Preço de venda
 sell_price_percent_desc = Por quanto do seu valor um item é vendido. Poções valem menos quando não estão cheias.
-revive_in_safe_room = Permitir reviver dentro das Montanhas Sagradas
-revive_in_safe_room_desc = Os corações dos jogadores mortos vão até um colega que esteja dentro de uma Montanha Sagrada e funcionam lá do mesmo jeito: fique ao lado de um deles para reviver o jogador.
 starting_health = Vida inicial
 starting_health_desc = Só vale para partidas novas. Com vida compartilhada, esta é a vida do primeiro jogador, e "Vida por jogador" é somada para cada um dos outros.
 no_material_damage = Sem dano material
@@ -330,10 +330,10 @@ tree_extra_perk_effect = +{ $v } { $v ->
    *[other] perks
 } para escolher
 tree_start_perk = Abençoado
-tree_start_perk_desc = Todos começam com perks aleatórios.
-tree_start_perk_effect = { $v } { $v ->
-    [one] perk
-   *[other] perks
+tree_start_perk_desc = Cada jogador pode escolher um entre três perks no começo da partida.
+tree_start_perk_effect = escolha 1 de 3 perks{ $v ->
+    [one] {""}
+   *[other] , { $v } vezes
 }
 tree_coin_gain = Ganância
 tree_coin_gain_desc = Tudo dá mais moedas para esta árvore.
