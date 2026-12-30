@@ -164,6 +164,7 @@ local function buy_level(gun)
     end
     pay(price)
     item_level.set(gun, level + 1)
+    fitting.add_slot(gun)
     local wand = EZWand(gun)
     local name = string.gsub(wand:GetName(), "Lv%.%d+", "Lv." .. level + 1)
     wand:SetName(name, true)
@@ -218,18 +219,24 @@ local function draw_categories(state, level, x, y)
     end
 end
 
+-- `more_slots` is how many of them the level would add.
+local function get_level_text(gun, state, level, more_slots)
+    local slots = math.max(state.slots, math.min(item_level.MAX_SLOTS - fitting.RESERVED_SLOTS, state.slots + more_slots))
+    return string.format("Level %d: %.1f damage, %d free slots", level, get_damage(gun, state, level), slots)
+end
+
 -- Returns a function if something was clicked.
 local function draw_damage(gun, state, level, x, y, right)
     local price = get_level_price(state.kit, level)
     local limit = item_level.get_limit(get_reached_stage())
-    draw_text(x, y, string.format("Level %d: %.1f damage", level, get_damage(gun, state, level)), YELLOW)
+    draw_text(x, y, get_level_text(gun, state, level, 0), YELLOW)
 
     y = y + ROW_HEIGHT
     local clicked
     if price == nil then
         draw_text(x, y, "This is the best level.", WHITE)
     else
-        draw_text(x, y, string.format("Level %d: %.1f damage", level + 1, get_damage(gun, state, level + 1)), WHITE)
+        draw_text(x, y, get_level_text(gun, state, level + 1, 1), WHITE)
         if level >= limit then
             draw_text_right(right, y, "Leave a Holy Mountain first", RED)
         elseif get_money() < price then
@@ -240,15 +247,16 @@ local function draw_damage(gun, state, level, x, y, right)
     end
 
     y = y + ROW_HEIGHT + 4
-    local growth = string.format("Every level adds %.0f%% of the damage of level 1.", item_level.GROWTH * 100)
+    local growth = string.format("Every level adds %.0f%% of the damage of level 1", item_level.GROWTH * 100)
     local lines = {
-        growth .. " It can't be sold again.",
+        growth .. ", and one more slot.",
+        "There can't be more than " .. item_level.MAX_SLOTS - fitting.RESERVED_SLOTS .. " slots. Levels can't be sold again.",
         "You can go up to level " .. limit .. " now, and one further after every Holy Mountain.",
         "Weapons that you find later start with higher levels, and have more slots.",
     }
     if class_info.get_form(state.core.id) ~= nil then
         local more_health = class_info.FORM_HEALTH_GROWTH * 100
-        table.insert(lines, 2, string.format("The animal also gets %.0f%% more health.", more_health))
+        table.insert(lines, 3, string.format("The animal also gets %.0f%% more health.", more_health))
     end
     if has_discount(state.kit) then
         table.insert(lines, "Your class pays " .. class_info.UPGRADE_DISCOUNT .. "% less for this.")

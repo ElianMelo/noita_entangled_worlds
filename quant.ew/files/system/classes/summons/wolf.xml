@@ -8,9 +8,9 @@
 
         <AnimalAIComponent
             creature_detection_check_every_x_frames="30"
-            attack_melee_damage_min="0.1"
-            attack_melee_damage_max="0.2"
-            attack_dash_damage="0.15"
+            attack_melee_damage_min="0.065"
+            attack_melee_damage_max="0.13"
+            attack_dash_damage="0.1"
             needs_food="0"
             aggressiveness_min="100"
             aggressiveness_max="100"

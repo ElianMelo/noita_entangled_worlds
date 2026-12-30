@@ -75,8 +75,11 @@ function offer.get_card(wand)
     }
 end
 
-local function get_tier(stage)
-    return 1 + (ctx.proxy_opt.roguelite_offer_tier or 0) + stage
+-- `stage` is how many levels are done already. One level of "Finer Wands" from the upgrade tree counts at the start of a
+-- run, and one more after every level. Otherwise a run started with weapons from far below, which nothing in the first
+-- level is made for.
+function offer.get_tier(stage)
+    return 1 + stage + math.min(ctx.proxy_opt.roguelite_offer_tier or 0, stage + 1)
 end
 
 -- `stage` is how many levels are done already.
@@ -100,7 +103,7 @@ function offer.update(player)
         picked = nil
         cards = {}
         for i = 1, offer.get_choices() do
-            local wand = offer.create_wand(get_tier(stage), number, i)
+            local wand = offer.create_wand(offer.get_tier(stage), number, i)
             cards[i] = offer.get_card(wand)
             EntityKill(wand.entity_id)
         end
@@ -116,7 +119,7 @@ function offer.update(player)
     local wand_swap = dofile_once("mods/quant.ew/files/system/roguelite/wand_swap.lua")
     local result = wand_swap.make_space(menu, player)
     if result == "ready" then
-        wands.give(player, offer.create_wand(get_tier(stage), number, picked).entity_id)
+        wands.give(player, offer.create_wand(offer.get_tier(stage), number, picked).entity_id)
         queue:remove()
     end
     if result ~= nil then

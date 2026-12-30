@@ -7,6 +7,7 @@
 -- classes/horse_parts.lua for horses, and classes/druid_parts.lua for staffs of druids.
 
 local EZWand = dofile_once("mods/quant.ew/files/lib/EZWand.lua")
+local item_level = dofile_once("mods/quant.ew/files/core/item_level.lua")
 local gun_kit = dofile_once("mods/quant.ew/files/system/gun_drops/parts.lua")
 local melee_kit = dofile_once("mods/quant.ew/files/system/classes/melee_parts.lua")
 local horse_kit = dofile_once("mods/quant.ew/files/system/classes/horse_parts.lua")
@@ -17,6 +18,8 @@ local fitting = {}
 -- A bit longer than a frame, so clicks of the last one don't shoot either.
 local BLOCK_FRAMES = 10
 local ELEMENT_SLOT = 0
+-- For the element and the core, nothing else can use them.
+fitting.RESERVED_SLOTS = 2
 local MARKER = "ew_customizable_gun"
 
 local KITS = { gun_kit, melee_kit, horse_kit, druid_kit }
@@ -129,7 +132,7 @@ end
 function fitting.inspect(gun)
     local core, kit = fitting.get_core(gun)
     local capacity = EZWand(gun).capacity
-    local state = { attachments = {}, points = 0, free_slots = {}, slots = math.max(0, capacity - 2) }
+    local state = { attachments = {}, points = 0, free_slots = {}, slots = math.max(0, capacity - fitting.RESERVED_SLOTS) }
     state.core, state.kit = core, kit
     if kit == nil then
         return state
@@ -158,6 +161,22 @@ function fitting.refresh(gun)
         ComponentSetValue2(inventory, "mForceRefresh", true)
         ComponentSetValue2(inventory, "mActualActiveItem", 0)
     end
+end
+
+-- Makes space for one more part or spell. Returns false if the weapon has all slots already.
+function fitting.add_slot(gun)
+    local core = fitting.get_core(gun)
+    local wand = EZWand(gun)
+    local slots = wand.capacity
+    if core == nil or slots >= item_level.MAX_SLOTS then
+        return false
+    end
+    wand.capacity = slots + 1
+    -- Has to be the last one, same as in `fitting.install`.
+    fitting.remove_card(core.entity)
+    fitting.add_card(gun, core.id, slots)
+    fitting.refresh(gun)
+    return true
 end
 
 function fitting.remove(gun, category)

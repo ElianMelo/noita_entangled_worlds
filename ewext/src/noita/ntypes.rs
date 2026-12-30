@@ -66,6 +66,22 @@ impl Cell {
     }
 }
 
+#[cfg(test)]
+impl Cell {
+    /// `material` has to be writable, it becomes a material of this type.
+    pub(crate) fn fake(material: *mut CellData, cell_type: CellType) -> Self {
+        unsafe { (&raw mut (*material).cell_type).write_unaligned(cell_type) };
+        Self {
+            vtable: std::ptr::null(),
+            hp: 0,
+            unknown1: [0; 8],
+            is_burning: false,
+            unknown2: [0; 3],
+            material_ptr: material,
+        }
+    }
+}
+
 #[repr(C)]
 #[cfg_attr(not(target_arch = "x86"), allow(dead_code))]
 pub(crate) struct Entity {

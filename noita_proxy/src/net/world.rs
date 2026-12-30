@@ -9,12 +9,12 @@ use std::collections::HashMap;
 use std::f32::consts::TAU;
 use std::sync::mpsc;
 use std::sync::mpsc::{Receiver, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use std::{cmp, env, mem, thread};
 use tracing::{debug, info, warn};
 use wide::f32x8;
 use world_model::{
-    CHUNK_SIZE, ChunkCoord, ChunkData, ChunkDelta, WorldModel,
+    AiryMaterials, CHUNK_SIZE, ChunkCoord, ChunkData, ChunkDelta, WorldModel,
     chunk::{Chunk, Pixel},
 };
 
@@ -29,6 +29,12 @@ use super::{
 };
 
 pub mod world_model;
+
+/// The game gets changes of the world after it has sent something, which is about every second frame. This is for when
+/// it doesn't send anything, like while the player is dead.
+const MAX_NOITA_WAIT: Duration = Duration::from_millis(100);
+/// How many changed pixels the game gets at once, about two chunks where everything has changed.
+const MAX_NOITA_PIXELS: usize = 2 * CHUNK_SIZE * CHUNK_SIZE;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub enum WorldUpdateKind {
@@ -202,6 +208,10 @@ pub(crate) struct WorldManager {
     last_request_priority: FxHashMap<ChunkCoord, u8>,
     world_num: i32,
     pub materials: FxHashMap<u16, (u32, u32, CellType, u32)>,
+    airy_materials: AiryMaterials,
+    /// The game has done something since it got the last updates of the world.
+    is_noita_ready: bool,
+    last_noita_updates: Instant,
     is_storage_recent: FxHashSet<ChunkCoord>,
     explosion_pointer: FxHashMap<ChunkCoord, Vec<usize>>,
     explosion_data: Vec<(usize, usize, ExTarget, u64)>,
@@ -280,6 +290,9 @@ impl WorldManager {
                     last_request_priority: Default::default(),
                     world_num: 0,
                     materials: Default::default(),
+                    airy_materials: Default::default(),
+                    is_noita_ready: true,
+                    last_noita_updates: Instant::now(),
                     is_storage_recent: Default::default(),
                     explosion_pointer: Default::default(),
                     explosion_data: Default::default(),
@@ -312,6 +325,9 @@ impl WorldManager {
                     last_request_priority: Default::default(),
                     world_num: 0,
                     materials: Default::default(),
+                    airy_materials: Default::default(),
+                    is_noita_ready: true,
+                    last_noita_updates: Instant::now(),
                     is_storage_recent: Default::default(),
                     explosion_pointer: Default::default(),
                     explosion_data: Default::default(),
@@ -331,11 +347,28 @@ impl WorldManager {
     }
 
     pub(crate) fn add_update(&mut self, update: NoitaWorldUpdate) {
-        self.outbound_model
-            .apply_noita_update(&update, &mut self.is_storage_recent);
+        self.outbound_model.apply_noita_update(
+            &update,
+            &mut self.is_storage_recent,
+            &self.airy_materials,
+            Instant::now(),
+        );
+    }
+
+    pub(crate) fn set_materials(&mut self, materials: FxHashMap<u16, (u32, u32, CellType, u32)>) {
+        self.airy_materials = AiryMaterials::new(
+            materials
+                .iter()
+                .filter(|(_, (_, _, cell_type, _))| {
+                    matches!(cell_type, CellType::Gas | CellType::Fire)
+                })
+                .map(|(id, _)| *id),
+        );
+        self.materials = materials;
     }
 
     pub(crate) fn add_end(&mut self, priority: u8, pos: &[i32]) {
+        self.is_noita_ready = true;
         let updated_chunks = self
             .outbound_model
             .updated_chunks()
@@ -645,8 +678,16 @@ impl WorldManager {
             self.inbound_model
                 .apply_chunk_data(ChunkCoord(0, 0), &chunk_data)
         }
-        let updates = self.inbound_model.get_all_noita_updates();
-        self.inbound_model.reset_change_tracking();
+        // A slow game reads everything that came since its last frame at once, which makes it even slower. Updates that
+        // wait here are merged instead.
+        if !self.is_noita_ready && self.last_noita_updates.elapsed() < MAX_NOITA_WAIT {
+            return Vec::new();
+        }
+        let updates = self.inbound_model.take_noita_updates(MAX_NOITA_PIXELS);
+        if !updates.is_empty() {
+            self.is_noita_ready = false;
+            self.last_noita_updates = Instant::now();
+        }
         updates
     }
 
@@ -3403,4 +3444,31 @@ fn test_cut_perf() {
         total += timer.elapsed().as_micros();
     }
     println!("total micros: {}", total / iters);
+}
+
+#[cfg(test)]
+#[test]
+fn slow_games_get_merged_updates() {
+    let (mut world, _, _, _, _) =
+        WorldManager::new(false, OmniPeerId(0), SaveState::new("/tmp/ew_tmp_save"));
+    let mut change = |world: &mut WorldManager, material| {
+        world
+            .inbound_model
+            .apply_chunk_data(ChunkCoord(0, 0), &ChunkData::new(material));
+        world.get_noita_updates().len()
+    };
+    assert_eq!(change(&mut world, 1), 1);
+    // The game is still busy with the first one.
+    assert_eq!(change(&mut world, 2), 0);
+    assert_eq!(change(&mut world, 3), 0);
+    // It has sent its own changes, so it's in another frame now.
+    world.add_end(0, &[0]);
+    let updates = world.get_noita_updates();
+    assert_eq!(updates.len(), 1);
+    let update = NoitaWorldUpdate::load(&updates[0]);
+    assert!(update.runs.iter().all(|run| run.data.material == 3));
+    // Nothing comes from a game without a player, it still has to see the world.
+    assert_eq!(change(&mut world, 4), 0);
+    thread::sleep(MAX_NOITA_WAIT);
+    assert_eq!(world.get_noita_updates().len(), 1);
 }

@@ -70,14 +70,6 @@ pub(crate) unsafe fn cell_slot(
 }
 
 impl ParticleWorldState {
-    fn get_cell_raw(&self, x: i32, y: i32) -> Option<&ntypes::Cell> {
-        let cells = unsafe { chunk_cells(self.chunk_map_ptr, x, y) };
-        if cells.is_null() {
-            return None;
-        }
-        unsafe { cell_slot(cells, x, y).read().as_ref() }
-    }
-
     fn get_cell_material_id(&self, cell: &ntypes::Cell) -> u16 {
         let mat_ptr = cell.material_ptr();
         let offset = unsafe { mat_ptr.cast::<c_void>().offset_from(self.material_list_ptr) };
@@ -102,13 +94,19 @@ impl ParticleWorldState {
         assert!((end_x - start_x) <= 128);
         assert!((end_y - start_y) <= 128);
 
+        // Chunks of the game are 512 wide, so the area is always within one of them.
+        let cells = unsafe { chunk_cells(self.chunk_map_ptr, start_x, start_y) };
         for y in start_y..end_y {
             for x in start_x..end_x {
                 let mut raw_pixel = pixel::RawPixel {
                     material: 0,
                     flags: 0,
                 };
-                let cell = self.get_cell_raw(x, y);
+                let cell = if cells.is_null() {
+                    None
+                } else {
+                    unsafe { cell_slot(cells, x, y).read().as_ref() }
+                };
                 if let Some(cell) = cell {
                     let cell_type = self.get_cell_type(cell).unwrap_or(ntypes::CellType::None);
                     match cell_type {
@@ -203,5 +201,51 @@ mod tests {
             assert!(chunk_cells(map_ptr, x + 512, y).is_null());
             assert!(chunk_cells(map_ptr, x, y - 512).is_null());
         }
+    }
+
+    /// Areas next to each other, one with a few cells of gas and one in a chunk that isn't loaded.
+    #[test]
+    fn encodes_cells_of_the_right_chunk() {
+        const GAS: usize = 3;
+        let mut materials = vec![0u8; ntypes::CELLDATA_SIZE as usize * 8];
+        // A list of the game's materials, `material_ptr` of a cell points into it.
+        let list = materials.as_mut_ptr();
+        let gas = unsafe { list.add(ntypes::CELLDATA_SIZE as usize * GAS) }.cast();
+        let cell = ntypes::Cell::fake(gas, ntypes::CellType::Gas);
+
+        let mut cells: Vec<*mut ntypes::Cell> = vec![std::ptr::null_mut(); 512 * 512];
+        let (x, y) = (-256, 384);
+        for i in 0..5 {
+            cells[cell_index(x + i, y + 1) as usize] = (&raw const cell).cast_mut();
+        }
+        let mut chunk: Box<*mut *mut ntypes::Cell> = Box::new(cells.as_mut_ptr());
+        let mut table: Vec<*mut *mut *mut ntypes::Cell> = vec![std::ptr::null_mut(); 512 * 512];
+        table[chunk_index(x, y) as usize] = &mut *chunk;
+        let map = FakeChunkMap {
+            _unknown: [0; 2],
+            table: table.as_ptr(),
+        };
+        let mut world = ParticleWorldState {
+            _world_ptr: std::ptr::null_mut(),
+            chunk_map_ptr: (&raw const map).cast_mut().cast(),
+            material_list_ptr: list.cast(),
+            runner: Default::default(),
+        };
+        let mut encode = |x: i32, y: i32| {
+            let mut runs: Vec<pixel::NoitaPixelRun> = Vec::with_capacity(128 * 128);
+            unsafe {
+                let count = world.encode_area(x, y, x + 128, y + 128, runs.as_mut_ptr());
+                runs.set_len(count);
+            }
+            runs.iter()
+                .map(|run| (u32::from(run.length) + 1, run.material))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            encode(x, y),
+            [(128, 0), (5, GAS as u16), (128 * 128 - 133, 0)]
+        );
+        assert_eq!(encode(x + 128, y), [(128 * 128, 0)]);
+        assert_eq!(encode(x + 256, y), [(128 * 128, 0)], "not loaded");
     }
 }

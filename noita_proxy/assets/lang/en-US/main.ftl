@@ -117,7 +117,7 @@ custom_potions = Custom potions
 custom_potions_desc = Adds two new liquids to random potions. Jumpscare: whoever touches it gets a scary face with a loud noise. Heal: restores the health of whoever touches it.
 custom_potion_chance = Chance of random potions being custom
 classes = Classes
-classes_desc = At the start of a run everyone picks a class, and is then offered only things made for it. Warrior: eight types of melee weapons that also break blocks, parts for them (B), a dash (Q), much more health and less damage taken. Attacks use stamina. Mage: stronger wands and spells. Gunner: guns with elements like fire, electricity or black holes, skins, and attachments for them. Summoner: staffs that call creatures to fight for you. Horse tamer: eight breeds of horses to ride, each with its own attack, and nothing can hurt you while they dash or leap. Druid: staffs that turn you into eight animals, each with its own health, resistances, attack, way to move and second ability (Q). When an animal has no health left you are human again until it has recovered. Weapons do little damage at first, buy more damage and parts for them (B). Other spells in melee weapons, staffs, horses and animals are cast by every hit. Perks in Holy Mountains are also picked for your class. Enemies leave drop bags with something for the class of whoever opens them. The class can't be changed during the run.
+classes_desc = At the start of a run everyone picks a class, and is then offered only things made for it. Warrior: eight types of melee weapons that also break blocks, parts for them (B), a dash (Q), much more health and less damage taken. Attacks use stamina. Mage: stronger wands and spells. Gunner: guns with elements like fire, electricity or black holes, skins, and attachments for them. Summoner: staffs that call creatures to fight for you. Horse tamer: eight breeds of horses to ride, each with its own attack, and nothing can hurt you while they dash or leap. Druid: staffs that turn you into eight animals, each with its own health, resistances, attack, way to move and second ability (Q). When an animal has no health left you are human again until it has recovered. Weapons are weak and have few slots at first, buy levels with more damage and slots, and parts for them (B). Other spells in melee weapons, staffs, horses and animals are cast by every hit. Perks in Holy Mountains are also picked for your class. Enemies leave drop bags with something for the class of whoever opens them. The class can't be changed during the run.
 class_drop_chance = Chance of enemies leaving a drop bag
 class_drop_chance_desc = There is only one bag for the whole team, and whoever opens it gets something for their class: a melee weapon, a staff, a wand, a spell, a horse or a gun. It can be thrown to a teammate. Strong enemies leave bags twice as often, bosses always. Enemies with guns use the drop chance of guns if that is higher.
 boss_arenas = Boss arenas
@@ -266,7 +266,7 @@ tree_offer_choices_effect = +{ $v } { $v ->
    *[other] wands
 }
 tree_offer_tier = Finer Wands
-tree_offer_tier_desc = The offered wands are like those found deeper in the world.
+tree_offer_tier_desc = What is offered is like things found deeper in the world. Only one upgrade counts in the first level of a run, two in the second one, and so on.
 tree_offer_tier_effect = wands from { $v } { $v ->
     [one] level
    *[other] levels

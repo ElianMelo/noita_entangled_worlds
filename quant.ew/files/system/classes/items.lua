@@ -17,9 +17,6 @@ local druid = dofile_once(dir .. "druid.lua")
 
 local items = {}
 
-local MIN_SLOTS = 3
-local MIN_MELEE_SLOTS = 4
-local MAX_SLOTS = 8
 local MAGE_SPELLS = 2
 -- Otherwise mages find a spell.
 local MAGE_WAND_CHANCE = 50
@@ -37,10 +34,6 @@ local function pick(list, amount)
         table.insert(picked, table.remove(left, Random(1, #left)))
     end
     return picked
-end
-
-local function get_slots(tier, min)
-    return math.min(MAX_SLOTS, (min or MIN_SLOTS) + math.floor(tier / 2))
 end
 
 local function per_second(frames)
@@ -97,7 +90,7 @@ end
 -- `tier` is how far players have got, it decides how many slots and how much mana there is.
 local function get_melee_weapon(weapon, element, tier)
     local delay = get_delay(weapon, element)
-    local slots = get_slots(tier, MIN_MELEE_SLOTS)
+    local slots = item_level.get_slots(tier)
     local level = item_level.get_found(tier)
     local name = get_name(weapon, element, level, "Steel")
     local lines = { get_damage_text(weapon, element, level), "Reach: " .. weapon.reach }
@@ -131,7 +124,7 @@ end
 
 local function get_horse(horse, element, tier)
     local delay = get_delay(horse, element)
-    local slots = get_slots(tier, MIN_MELEE_SLOTS)
+    local slots = item_level.get_slots(tier)
     local level = item_level.get_found(tier)
     local name = get_name(horse, element, level, "Tamed")
     local image = info.get_horse_image(horse, element)
@@ -184,7 +177,7 @@ end
 
 local function get_form(form, element, tier)
     local delay = get_delay(form, element)
-    local slots = get_slots(tier, MIN_MELEE_SLOTS)
+    local slots = item_level.get_slots(tier)
     local level = item_level.get_found(tier)
     local name = get_name(form, element, level, "Oaken")
     local image = info.get_form_image(form, element)
@@ -236,7 +229,7 @@ function items.replace_element(wand)
 end
 
 local function get_staff(summon, tier)
-    local slots = get_slots(tier)
+    local slots = item_level.get_slots(tier)
     local mana = 160 + 40 * tier
     local name = summon.name .. " Lv." .. item_level.clamp(tier)
     local lines = {
@@ -276,8 +269,7 @@ local function get_staff(summon, tier)
 end
 
 local function get_gun(gun, tier)
-    local custom = gun_drops.roll_custom()
-    custom.slots = math.min(MAX_SLOTS, math.max(custom.slots, get_slots(tier)))
+    local custom = gun_drops.roll_custom(tier)
     local level = item_level.get_found(tier)
     local card = gun_drops.get_card(gun, custom, level)
     card.button = "[Take]"
@@ -322,10 +314,9 @@ local function get_wand(tier, number, i)
     }
 end
 
--- `create` is get_melee_weapon, get_horse or get_form. Not having one is as likely as every element.
+-- `create` is get_melee_weapon, get_horse or get_form.
 local function with_random_element(create, thing, tier)
-    local possible = elements.get_for("weapons")
-    return create(thing, possible[Random(0, #possible)], tier)
+    return create(thing, item_level.roll_element(elements.get_for("weapons"), tier), tier)
 end
 
 -- What an enemy leaves behind for this class, `stage` is how many levels are done already.
@@ -352,7 +343,7 @@ end
 -- Returns what can be picked, it's always the same for the same offer. All of it has a `card` for the menu and a
 -- function to `create` it, some also have `spells` that belong to it.
 function items.roll(class, number, stage)
-    local tier = 1 + (ctx.proxy_opt.roguelite_offer_tier or 0) + stage
+    local tier = wand_offer.get_tier(stage)
     local choices = wand_offer.get_choices()
     local result = {}
     if class == "mage" then

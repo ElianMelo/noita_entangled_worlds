@@ -1,5 +1,7 @@
+use std::collections::VecDeque;
 use std::num::NonZeroU16;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use bitcode::{Decode, Encode};
 use chunk::{Chunk, CompactPixel, Pixel, PixelFlags};
@@ -17,15 +19,90 @@ pub mod encoding;
 
 pub(crate) const CHUNK_SIZE: usize = 128;
 
+/// How often changes between air, gas and fire of a chunk are sent.
+///
+/// Gas and fire move in every frame, so nearly all of their pixels are different in every update, and every game that
+/// gets them has to delete and create all of these cells. A burning place with a few players in it was slow because of
+/// that. Everyone's game simulates gas and fire by itself anyway, so it's enough to correct it now and then.
+const AIRY_INTERVAL: Duration = Duration::from_millis(500);
+
+/// What writing a whole chunk to the game counts as, in changed pixels. Most of them are the same as before.
+const FULL_WRITE_COST: usize = CHUNK_AREA / 4;
+
 #[derive(Debug, Encode, Decode, Clone, Copy, Hash, PartialEq, Eq)]
 pub struct ChunkCoord(pub i32, pub i32);
+
+/// Knows which materials are gas, fire or air.
+#[derive(Default)]
+pub(crate) struct AiryMaterials {
+    is_airy: Vec<bool>,
+}
+
+impl AiryMaterials {
+    /// `ids` are the materials that are gas or fire.
+    pub(crate) fn new(ids: impl IntoIterator<Item = u16>) -> Self {
+        // The first material is air.
+        let mut is_airy = vec![true];
+        for id in ids {
+            let id = usize::from(id);
+            if id >= is_airy.len() {
+                is_airy.resize(id + 1, false);
+            }
+            is_airy[id] = true;
+        }
+        Self { is_airy }
+    }
+
+    fn contains(&self, pixel: Pixel) -> bool {
+        pixel.flags != PixelFlags::Unknown
+            && self
+                .is_airy
+                .get(usize::from(pixel.material))
+                .copied()
+                .unwrap_or(false)
+    }
+}
+
+/// Chunks that were written to, which also knows which one has waited for the longest time.
+#[derive(Default)]
+struct UpdatedChunks {
+    set: FxHashSet<ChunkCoord>,
+    /// Can have chunks that aren't in `set` anymore.
+    order: VecDeque<ChunkCoord>,
+}
+
+impl UpdatedChunks {
+    fn insert(&mut self, chunk: ChunkCoord) {
+        if self.set.insert(chunk) {
+            self.order.push_back(chunk);
+        }
+    }
+
+    fn remove(&mut self, chunk: &ChunkCoord) {
+        self.set.remove(chunk);
+    }
+
+    fn pop_oldest(&mut self) -> Option<ChunkCoord> {
+        while let Some(chunk) = self.order.pop_front() {
+            if self.set.remove(&chunk) {
+                return Some(chunk);
+            }
+        }
+        None
+    }
+
+    fn clear(&mut self) {
+        self.set.clear();
+        self.order.clear();
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct WorldModel {
     chunks: FxHashMap<ChunkCoord, Chunk>,
     /// Tracks chunks which we written to.
     /// This includes any write, not just those that actually changed at least one pixel.
-    updated_chunks: FxHashSet<ChunkCoord>,
+    updated_chunks: UpdatedChunks,
     /// Chunks that were written by `apply_chunk_data`, i.e. a whole-chunk
     /// snapshot, and so must be handed to the game in full rather than as the
     /// pixels that changed. Only meaningful for the inbound model, which is the
@@ -147,20 +224,20 @@ impl WorldModel {
         self.updated_chunks.insert(chunk_coord);
     }*/
 
+    /// Changes between air, gas and fire are left out most of the time, see `AIRY_INTERVAL`. Nothing gets lost: an
+    /// update has all pixels of a chunk, so what was left out is still different the next time.
     pub fn apply_noita_update(
         &mut self,
         update: &NoitaWorldUpdate,
         changed: &mut FxHashSet<ChunkCoord>,
+        airy: &AiryMaterials,
+        now: Instant,
     ) {
-        fn set_pixel(pixel: Pixel, chunk: &mut Chunk, offset: usize) -> bool {
-            let current = chunk.pixel(offset);
-            if current != pixel {
-                chunk.set_pixel(offset, pixel);
-                true
-            } else {
-                false
-            }
-        }
+        let is_airy_due = |chunk: &Chunk| {
+            chunk
+                .last_airy_change
+                .is_none_or(|last| now.saturating_duration_since(last) >= AIRY_INTERVAL)
+        };
         let header = &update.header;
         let runs = &update.runs;
         let mut x = 0;
@@ -173,6 +250,7 @@ impl WorldModel {
         let mut written: i64 = 0;
         let (mut chunk_coord, _) = Self::get_chunk_coords(header.x, header.y);
         let mut chunk = self.chunks.entry(chunk_coord).or_default();
+        let mut takes_airy = is_airy_due(chunk);
         // Both sets below are keyed by chunk, so touching them per pixel was
         // 2-3 hash operations per changed pixel. Accumulate and flush on chunk
         // transition instead.
@@ -183,6 +261,11 @@ impl WorldModel {
             } else {
                 PixelFlags::Normal
             };
+            let pixel = Pixel {
+                material: run.data.material,
+                flags,
+            };
+            let pixel_is_airy = airy.contains(pixel);
             for _ in 0..run.length {
                 if written >= capacity {
                     break 'outer;
@@ -199,16 +282,18 @@ impl WorldModel {
                     }
                     chunk_coord = new_chunk_coord;
                     chunk = self.chunks.entry(chunk_coord).or_default();
+                    takes_airy = is_airy_due(chunk);
                 }
-                if set_pixel(
-                    Pixel {
-                        material: run.data.material,
-                        flags,
-                    },
-                    chunk,
-                    offset,
-                ) {
-                    chunk_dirty = true;
+                let current = chunk.pixel(offset);
+                if current != pixel {
+                    let is_airy = pixel_is_airy && airy.contains(current);
+                    if takes_airy || !is_airy {
+                        chunk.set_pixel(offset, pixel);
+                        chunk_dirty = true;
+                    }
+                    if takes_airy && is_airy {
+                        chunk.last_airy_change = Some(now);
+                    }
                 }
                 x += 1;
                 if x == i32::from(header.w) + 1 {
@@ -254,46 +339,62 @@ impl WorldModel {
     /// in `ewext/src/noita/decode.rs`), so this writes the delta and leaves the
     /// rest of the chunk as the game has it.
     ///
-    /// Returns None when nothing changed, so a delta that turned out to be a
-    /// no-op costs the game nothing.
-    fn get_changed_noita_update(&self, chunk_coord: ChunkCoord) -> Option<NoitaWorldUpdate> {
+    /// Also returns how many pixels these are. Returns None when nothing changed,
+    /// so a delta that turned out to be a no-op costs the game nothing.
+    fn get_changed_noita_update(
+        &self,
+        chunk_coord: ChunkCoord,
+    ) -> Option<(NoitaWorldUpdate, usize)> {
         let chunk = self.chunks.get(&chunk_coord)?;
         let unknown = Pixel::default().to_raw();
         let mut runner = PixelRunner::new();
-        let mut any_changed = false;
+        let mut changed = 0;
         for offset in 0..CHUNK_AREA {
             if chunk.changed(offset) {
-                any_changed = true;
+                changed += 1;
                 runner.put_pixel(chunk.pixel(offset).to_raw())
             } else {
                 runner.put_pixel(unknown)
             }
         }
-        any_changed.then(|| {
-            runner.into_noita_update(
+        (changed > 0).then(|| {
+            let update = runner.into_noita_update(
                 chunk_coord.0 * (CHUNK_SIZE as i32),
                 chunk_coord.1 * (CHUNK_SIZE as i32),
                 (CHUNK_SIZE - 1) as u8,
                 (CHUNK_SIZE - 1) as u8,
-            )
+            );
+            (update, changed)
         })
     }
 
-    /// Everything written since the last `reset_change_tracking()`, as updates
-    /// for the game.
+    /// Takes what was written since the last time, as updates for the game,
+    /// starting with the chunks that have waited longest. It stops once they
+    /// have `max_pixels` changed pixels, as the game has to write all of them in
+    /// a single frame. The rest comes the next time, together with what changes
+    /// there until then.
     ///
     /// Chunks that got a whole-chunk snapshot are written in full; chunks that
     /// only got deltas are written as just those deltas. Re-asserting a whole
     /// chunk for every delta is what used to revert a listener's local terrain
     /// edits a couple of frames after they happened: the authority's next delta
     /// for any pixel of that chunk dragged its entire cached view along with it.
-    pub fn get_all_noita_updates(&self) -> Vec<Vec<u8>> {
+    pub fn take_noita_updates(&mut self, max_pixels: usize) -> Vec<Vec<u8>> {
         let mut updates = Vec::new();
-        for chunk_coord in &self.updated_chunks {
-            if self.full_write_chunks.contains(chunk_coord) {
-                updates.push(self.get_chunk_noita_update(*chunk_coord).save());
-            } else if let Some(update) = self.get_changed_noita_update(*chunk_coord) {
+        let mut pixels = 0;
+        while pixels < max_pixels
+            && let Some(chunk_coord) = self.updated_chunks.pop_oldest()
+        {
+            if self.full_write_chunks.remove(&chunk_coord) {
+                updates.push(self.get_chunk_noita_update(chunk_coord).save());
+                pixels += FULL_WRITE_COST;
+            } else if let Some((update, changed)) = self.get_changed_noita_update(chunk_coord) {
                 updates.push(update.save());
+                pixels += changed;
+            }
+            // The updates are bytes already, so nothing of them is lost here.
+            if let Some(chunk) = self.chunks.get_mut(&chunk_coord) {
+                chunk.clear_changed();
             }
         }
         updates
@@ -345,14 +446,11 @@ impl WorldModel {
     }
 
     pub fn updated_chunks(&self) -> &FxHashSet<ChunkCoord> {
-        &self.updated_chunks
+        &self.updated_chunks.set
     }
 
-    /// Safe to call right after `get_all_noita_updates()`: that returns updates
-    /// already serialized to bytes, so dropping the change tracking afterwards
-    /// cannot affect what the caller is about to send.
     pub fn reset_change_tracking(&mut self) {
-        for chunk_pos in &self.updated_chunks {
+        for chunk_pos in &self.updated_chunks.set {
             if let Some(chunk) = self.chunks.get_mut(chunk_pos) {
                 chunk.clear_changed();
             }
@@ -460,12 +558,20 @@ mod tests {
         };
         let mut model = WorldModel::default();
         let mut changed = FxHashSet::default();
-        model.apply_noita_update(&update, &mut changed);
+        model.apply_noita_update(
+            &update,
+            &mut changed,
+            &AiryMaterials::default(),
+            Instant::now(),
+        );
         // 8x8 declared; nothing outside chunk (0,0) may have been touched.
         assert!(
-            model.updated_chunks.iter().all(|c| *c == ChunkCoord(0, 0)),
+            model
+                .updated_chunks()
+                .iter()
+                .all(|c| *c == ChunkCoord(0, 0)),
             "update escaped its declared rectangle: {:?}",
-            model.updated_chunks
+            model.updated_chunks()
         );
     }
 
@@ -494,8 +600,8 @@ mod tests {
         out
     }
 
-    fn only_update(model: &WorldModel) -> Vec<u16> {
-        let updates = model.get_all_noita_updates();
+    fn only_update(model: &mut WorldModel) -> Vec<u16> {
+        let updates = model.take_noita_updates(usize::MAX);
         assert_eq!(updates.len(), 1, "expected exactly one chunk update");
         materials(&updates[0])
     }
@@ -530,7 +636,7 @@ mod tests {
             ]),
         });
 
-        let got = only_update(&model);
+        let got = only_update(&mut model);
         assert_eq!(&got[..4], &[7, 7, 7, 5]);
         assert!(
             got[4..].iter().all(|m| *m == UNKNOWN),
@@ -546,7 +652,7 @@ mod tests {
         let mut model = WorldModel::default();
         model.apply_chunk_data(ChunkCoord(1, -2), &ChunkData::new(5));
 
-        assert!(only_update(&model).iter().all(|m| *m == 5));
+        assert!(only_update(&mut model).iter().all(|m| *m == 5));
     }
 
     /// Snapshot wins over a delta landing in the same tick: the receiver has no
@@ -571,7 +677,7 @@ mod tests {
             ]),
         });
 
-        let got = only_update(&model);
+        let got = only_update(&mut model);
         assert_eq!(&got[..2], &[7, 7]);
         assert!(
             got[2..].iter().all(|m| *m == 5),
@@ -586,12 +692,200 @@ mod tests {
         let mut model = WorldModel::default();
         let coord = ChunkCoord(0, 0);
         model.apply_chunk_data(coord, &ChunkData::new(5));
+        assert_eq!(model.take_noita_updates(usize::MAX).len(), 1);
+        assert!(model.take_noita_updates(usize::MAX).is_empty());
+
+        model.apply_chunk_data(coord, &ChunkData::new(5));
         model.reset_change_tracking();
-        assert!(model.get_all_noita_updates().is_empty());
+        assert!(model.take_noita_updates(usize::MAX).is_empty());
 
         model.apply_chunk_data(coord, &ChunkData::new(5));
         model.forget_chunk(coord);
-        assert!(model.get_all_noita_updates().is_empty());
+        assert!(model.take_noita_updates(usize::MAX).is_empty());
         assert!(model.full_write_chunks.is_empty());
+    }
+
+    /// The game can't write everything in one frame. What is left has to come later, and in the right order.
+    #[test]
+    fn updates_are_split_between_frames() {
+        let mut model = WorldModel::default();
+        for x in 0..5 {
+            model.apply_chunk_data(ChunkCoord(x, 0), &ChunkData::new(5));
+        }
+        let mut order = Vec::new();
+        for expected in [2, 2, 1, 0] {
+            let updates = model.take_noita_updates(FULL_WRITE_COST * 2);
+            assert_eq!(updates.len(), expected);
+            order.extend(
+                updates
+                    .iter()
+                    .map(|update| NoitaWorldUpdate::load(update).header.x),
+            );
+        }
+        assert_eq!(order, [0, 128, 256, 384, 512]);
+    }
+
+    /// Changes that come while a chunk is waiting are merged into the same update.
+    #[test]
+    fn waiting_changes_are_merged() {
+        let mut model = WorldModel::default();
+        let coord = ChunkCoord(0, 0);
+        model.apply_chunk_data(coord, &ChunkData::new(5));
+        model.take_noita_updates(usize::MAX);
+        let delta = |start: u32, material| ChunkDelta {
+            chunk_coord: coord,
+            runs: Arc::new(vec![
+                PixelRun {
+                    length: start,
+                    data: None,
+                },
+                PixelRun {
+                    length: 2,
+                    data: Some(compact(material)),
+                },
+            ]),
+        };
+        model.apply_chunk_delta(&delta(0, 7));
+        model.apply_chunk_delta(&delta(1, 8));
+        let got = only_update(&mut model);
+        assert_eq!(&got[..4], &[7, 8, 8, UNKNOWN]);
+    }
+
+    const GAS: u16 = 20;
+    const FIRE: u16 = 21;
+    const ROCK: u16 = 5;
+
+    /// The game sends a whole chunk with these materials.
+    fn game_update(pixels: &[u16]) -> NoitaWorldUpdate {
+        assert_eq!(pixels.len(), CHUNK_AREA);
+        let mut runner = PixelRunner::new();
+        for material in pixels {
+            runner.put_pixel(RawPixel {
+                material: *material,
+                flags: 0,
+            });
+        }
+        runner.into_noita_update(0, 0, (CHUNK_SIZE - 1) as u8, (CHUNK_SIZE - 1) as u8)
+    }
+
+    /// What peers would get for an update, as (offset, material).
+    fn sent(
+        model: &mut WorldModel,
+        airy: &AiryMaterials,
+        pixels: &[u16],
+        now: Instant,
+    ) -> Vec<(usize, u16)> {
+        model.apply_noita_update(&game_update(pixels), &mut FxHashSet::default(), airy, now);
+        let coord = ChunkCoord(0, 0);
+        let sent = if model.updated_chunks().contains(&coord) {
+            let chunk = &model.chunks[&coord];
+            (0..CHUNK_AREA)
+                .filter(|offset| chunk.changed(*offset))
+                .map(|offset| (offset, chunk.pixel(offset).material))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        model.reset_change_tracking();
+        sent
+    }
+
+    #[test]
+    fn gas_and_fire_are_sent_less_often() {
+        let airy = AiryMaterials::new([GAS, FIRE]);
+        let mut model = WorldModel::default();
+        let start = Instant::now();
+        let mut pixels = vec![0; CHUNK_AREA];
+        pixels[10] = ROCK;
+        // Nobody knows anything about the chunk yet.
+        assert_eq!(
+            sent(&mut model, &airy, &pixels, start).len(),
+            CHUNK_AREA,
+            "a new chunk has to be complete"
+        );
+
+        pixels[0] = GAS;
+        let time = start + Duration::from_millis(10);
+        assert_eq!(sent(&mut model, &airy, &pixels, time), [(0, GAS)]);
+
+        // The gas moves and starts to burn, and the rock is gone at the same time.
+        pixels[0] = 0;
+        pixels[1] = GAS;
+        pixels[2] = FIRE;
+        pixels[10] = GAS;
+        pixels[11] = ROCK;
+        let time = time + AIRY_INTERVAL / 2;
+        assert_eq!(
+            sent(&mut model, &airy, &pixels, time),
+            [(10, GAS), (11, ROCK)],
+            "only what isn't gas or fire can't wait"
+        );
+        assert_eq!(sent(&mut model, &airy, &pixels, time), []);
+
+        // Nothing was forgotten.
+        let time = time + AIRY_INTERVAL / 2;
+        assert_eq!(
+            sent(&mut model, &airy, &pixels, time),
+            [(0, 0), (1, GAS), (2, FIRE)]
+        );
+    }
+
+    #[test]
+    fn everything_is_sent_at_once_without_materials() {
+        let mut model = WorldModel::default();
+        let start = Instant::now();
+        let mut pixels = vec![0; CHUNK_AREA];
+        let airy = AiryMaterials::default();
+        sent(&mut model, &airy, &pixels, start);
+        for material in [GAS, 0, FIRE] {
+            pixels[3] = material;
+            assert_eq!(sent(&mut model, &airy, &pixels, start), [(3, material)]);
+        }
+    }
+
+    /// Prints how much peers have to write while a place is full of moving gas. The game sends the chunk of the player
+    /// 15 times per second.
+    #[test]
+    fn moving_gas_costs_less() {
+        let run = |airy: AiryMaterials| {
+            let mut model = WorldModel::default();
+            let mut time = Instant::now();
+            let mut pixels: Vec<u16> = (0..CHUNK_AREA)
+                .map(|i| match (i / CHUNK_SIZE, i % 5) {
+                    (100.., _) => ROCK,
+                    (_, 0 | 1) => GAS,
+                    (_, 2) if i % 3 == 0 => FIRE,
+                    _ => 0,
+                })
+                .collect();
+            sent(&mut model, &airy, &pixels, time);
+            let mut seed = 1u32;
+            let mut written = 0;
+            for _ in 0..150 {
+                // Four frames, every pixel of gas can move once in each of them.
+                for _ in 0..4 * CHUNK_AREA {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 17;
+                    seed ^= seed << 5;
+                    let from = seed as usize % (100 * CHUNK_SIZE);
+                    let to = match (seed >> 16) % 4 {
+                        0 => from + 1,
+                        1 => from.saturating_sub(1),
+                        2 => from + CHUNK_SIZE,
+                        _ => from.saturating_sub(CHUNK_SIZE),
+                    };
+                    if to < 100 * CHUNK_SIZE {
+                        pixels.swap(from, to);
+                    }
+                }
+                time += Duration::from_nanos(66_666_667);
+                written += sent(&mut model, &airy, &pixels, time).len();
+            }
+            written / 10
+        };
+        let before = run(AiryMaterials::default());
+        let after = run(AiryMaterials::new([GAS, FIRE]));
+        println!("pixels per second: {before} before, {after} now");
+        assert!(after * 5 < before);
     }
 }

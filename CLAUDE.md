@@ -68,6 +68,8 @@ Guns only take spells that change shots, `weapon_lock.lua` puts everything else 
 
 The user asked for low, fixed damage that players improve themselves. Numbers in `gun_drops/parts.lua` and `classes/info.lua` are for level 1 and should stay low, and nothing may grow by itself with every stage: levels are bought in the shop, the other bonuses come from parts, elements and spells in the slots. `core/item_level.lua` has the prices, how much every level adds, which level is found, and which one can be bought. The limit is how far the player has got.
 
+At first, weapons should be about as weak as the starting wand of the game (7 to 10 damage per second), with few slots and often without an element, the user asked for that. Every bought level adds damage and one slot, up to `MAX_SLOTS`. `get_slots` and `roll_element` in `item_level.lua` decide what weapons have when they are found. The "Finer Wands" upgrade counts step by step (`get_tier` in `wand_offer.lua`), as it gave strong weapons at the start of a run before.
+
 - Damage of a gun is in `parts.lua` and in the file of its bullet, both have to be the same. Guards and riflemen of summoners shoot these bullets too.
 - Staffs can't be improved in the shop, so creatures still get stronger with every stage and with the level of the staff.
 - Guns without slots (when classes are off) have the level of the stage, as nothing can be bought for them.
@@ -96,7 +98,11 @@ Every game simulates shots of all players, so bonuses on damage have to be appli
 
 # Boss arenas
 
-`boss_arenas/bosses.lua` has health, gold and attacks of the bosses, `places.lua` where the arenas are. `scripts/make_arena_art.py` draws the rooms. There is one arena for every level, and `core/stages.lua` tells which level a position belongs to. Arenas are in the solid bricks right of every holy mountain, each one within a single 512x512 chunk of the world. The sky doesn't work: the room was gone when players arrived. One player at the gate starts the fight and everyone is pulled in, the user asked for that. Every game knows the whole state of the fights, so anything that is sent has to be safe to receive twice.
+`boss_arenas/bosses.lua` has health, gold and attacks of the bosses, `places.lua` where the arenas are. `scripts/make_arena_art.py` draws the rooms. There is one arena for every level, but a gate at each of its portals, and all of them have to work. `core/stages.lua` tells which level a position belongs to. Arenas are in the solid bricks right of every holy mountain, each one within a single 512x512 chunk of the world. The sky doesn't work: the room was gone when players arrived. One player at the gate starts the fight and everyone is pulled in, the user asked for that. Every game knows the whole state of the fights, so anything that is sent has to be safe to receive twice.
+
+# World sync
+
+Burning worlds full of gas made the game slow for everybody, so `world_model.rs` sends changes between air, gas and fire only twice a second per chunk (`AIRY_INTERVAL`), everything else at once. Updates from others are merged until the game has read the last ones, with a limit per frame (`MAX_NOITA_PIXELS` in `world.rs`). Nothing may be dropped there, only sent later. The native module reads components of an entity again when one is gone (`refresh` in `noita_api`), without that it logged an error in every frame.
 
 # Pets
 
@@ -115,4 +121,4 @@ To add an upgrade: add it to `NODES` in `roguelite.rs`, draw its icon in `roguel
 - More than one chat can work in this folder. Run `git status` and `git log` before editing or committing, and commit only your own files.
 - The repository is public. Commit with the GitHub no-reply address, not the real email from the git config.
 - Run `cargo fmt` and `cargo test --lib` in `noita_proxy` after changing it. Clippy reports `large_enum_variant` in `src/app.rs`, that comes from the original project.
-- The new features passed simulated tests, but as of v1.6.812 only parts of them have been confirmed in a real game.
+- The new features passed simulated tests, but as of v1.6.813 only parts of them have been confirmed in a real game.

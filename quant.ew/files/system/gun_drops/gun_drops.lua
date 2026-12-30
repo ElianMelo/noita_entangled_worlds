@@ -101,10 +101,6 @@ local SKINS = {
     { name = "dragon scales", file = "dragon" },
 }
 
--- One for the element, one for the shot, the others are for attachments.
-local MIN_SLOTS = 3
-local MAX_SLOTS = 8
-
 local pending = {}
 
 local is_bullet = {}
@@ -142,13 +138,12 @@ function module.enemy_died(entity, x, y, file)
     end
 end
 
--- All elements and regular shots are equally likely, `element` is nil for regular ones.
-function module.roll_custom()
-    local elements = parts.ELEMENTS.get_for("guns")
+-- `element` is nil for regular shots, `tier` is how far players have got.
+function module.roll_custom(tier)
     return {
-        element = elements[Random(0, #elements)],
+        element = item_level.roll_element(parts.ELEMENTS.get_for("guns"), tier),
         skin = SKINS[Random(1, #SKINS)],
-        slots = Random(MIN_SLOTS, MAX_SLOTS),
+        slots = item_level.get_slots(tier),
     }
 end
 

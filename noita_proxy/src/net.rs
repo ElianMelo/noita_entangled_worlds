@@ -1466,7 +1466,7 @@ impl NetManager {
                 self.reset_map.store(true, Ordering::Relaxed);
             }
             Some("material_list") => {
-                state.world.materials.clear();
+                let mut materials = FxHashMap::default();
                 let mut colors = FxHashMap::default();
                 while let (
                     Some(i),
@@ -1486,7 +1486,7 @@ impl NetManager {
                     msg.next()
                         .and_then(|s| u32::from_str_radix(&s.to_lowercase(), 16).ok()),
                 ) {
-                    state.world.materials.insert(
+                    materials.insert(
                         i,
                         (
                             d,
@@ -1497,6 +1497,7 @@ impl NetManager {
                     );
                     colors.insert(i, wang_color);
                 }
+                state.world.set_materials(materials);
                 if self.is_host() {
                     *self.colors.lock().unwrap() = colors.clone();
                     self.broadcast(&NetMsg::MatData(colors.clone()), Reliability::Reliable);

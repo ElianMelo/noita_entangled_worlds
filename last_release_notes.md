@@ -1,10 +1,28 @@
-## Noita Entangled Worlds v1.6.812 (custom build)
+## Noita Entangled Worlds v1.6.813 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**Every gate to a boss arena works.** A level can have up to three portals with a red gate next to them, but only one of these gates let you in. The others had no label and did nothing. Now you can use any of them.
+
+**Less work for the game when the world burns:**
+
+- Changes between air, gas and fire are sent twice a second to the others, instead of all the time. Everything else is still sent at once.
+- A game that can't keep up gets fewer, combined updates, and only a limited amount in every frame.
+- An error that could repeat in every frame for some enemies and items shouldn't do that anymore.
+
+**Weapons are weaker at first, and get better step by step:**
+
+- **Guns, melee weapons, horses, animals of druids and summoned creatures do about 35% less damage** at level 1. They are about as weak as the wand you start with.
+- **Every level you buy adds a slot**, up to 8 in total, and 75% of the damage of level 1 instead of 40%. The first level costs 200 gold instead of 150, and the next few also cost a bit more.
+- **The first weapons have fewer slots**, and more than half of them have no element. What you find later has more slots, and nearly always an element.
+- **Finer Wands** in the upgrade tree counts step by step: one upgrade in the first level of a run, two in the second one, and so on. Before, a run could start with weapons from far below.
+- Weapons with many levels are also weaker than before. Bosses have the same health.
+
+## Added in v1.6.812
 
 **New class: Druid.** With classes on, druids get staffs, and every staff turns you into another animal while you hold it. This isn't the polymorph potion: you keep your inventory, your perks and your own health. Click to attack, press **Q** for the second ability:
 

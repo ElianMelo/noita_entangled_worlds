@@ -24,6 +24,7 @@ local rpc = net.new_rpc_namespace()
 local module = {}
 
 local PORTAL_TAG = "ew_level_portal"
+local GATE_TAG = "ew_arena_gate"
 for _, file in ipairs({ "teleport_liquid_powered", "teleport_boss_arena" }) do
     util.add_tag_to("data/entities/buildings/" .. file .. ".xml", PORTAL_TAG)
 end
@@ -61,11 +62,12 @@ local LAST_ROW = 12800
 
 local gui = GuiCreate()
 
--- arena -> position in front of the gate, only for those that were seen by this game
+-- All gates that are loaded: `arena`, and the position in front of it, `x` and `y`. A level has several portals side by
+-- side, and every one of them has a gate to the same arena.
 local gates = {}
 -- `arena` that is being fought in, `since` when, `missing` frames without a boss, `health` it had, from 0 to 1.
 local fight
--- Counts frames: somebody is at the gate of `arena`.
+-- Counts frames: somebody is at `gate`.
 local gathering = { frames = 0 }
 local last_warning = -WARNING_INTERVAL
 local exit_frames = 0
@@ -466,63 +468,74 @@ local function find_gates()
         -- It's another world now.
         new_game_plus = SessionNumbersGetValue("NEW_GAME_PLUS_COUNT")
         update_rows()
-        gates = {}
         shown_hint = {}
     end
     for _, portal in ipairs(EntityGetWithTag(PORTAL_TAG) or {}) do
         local x, y = EntityGetTransform(portal)
         local arena = get_arena_of_portal(x, y)
-        if arena ~= nil then
+        if arena ~= nil and not is_done(arena) then
             local left, top = math.floor(x) + GATE_LEFT, math.floor(y) + GATE_TOP
             local gate_x, gate_y = left + GATE_WIDTH / 2, top + GATE_GROUND - 16
-            local entities = EntityGetInRadiusWithTag(gate_x, gate_y, 20, "ew_arena_gate") or {}
-            if is_done(arena) then
-                gates[arena] = nil
-                for _, entity in ipairs(entities) do
-                    EntityKill(entity)
-                end
-            else
-                gates[arena] = { x = gate_x, y = gate_y }
-                -- They are saved with the world.
-                if #entities == 0 and DoesWorldExistAt(left, top, left + GATE_WIDTH, top + GATE_GROUND) then
-                    LoadPixelScene(dir .. "rooms/gate.png", "", left, top, "", true, true)
-                    EntityLoad(dir .. "gate.xml", gate_x, gate_y)
-                end
+            local entities = EntityGetInRadiusWithTag(gate_x, gate_y, 20, GATE_TAG) or {}
+            if #entities == 0 and DoesWorldExistAt(left, top, left + GATE_WIDTH, top + GATE_GROUND) then
+                LoadPixelScene(dir .. "rooms/gate.png", "", left, top, "", true, true)
+                EntityLoad(dir .. "gate.xml", gate_x, gate_y)
             end
         end
     end
-end
-
--- Returns the first of the living players at a gate, everyone agrees on who that is.
-local function find_player_at(gate, living)
-    for _, peer_id in ipairs(living) do
-        local x, y = EntityGetTransform(ctx.players[peer_id].entity)
-        if x ~= nil and (x - gate.x) ^ 2 + (y - gate.y) ^ 2 <= GATE_RADIUS * GATE_RADIUS then
-            return peer_id
+    -- They are saved with the world, and one can be there while its portal isn't loaded. Everything that looks like a
+    -- gate has to work, so only the gates themselves count here.
+    gates = {}
+    for _, entity in ipairs(EntityGetWithTag(GATE_TAG) or {}) do
+        local x, y = EntityGetTransform(entity)
+        local arena = get_arena_of_portal(x - GATE_LEFT - GATE_WIDTH / 2, y - GATE_TOP - GATE_GROUND + 16)
+        if arena ~= nil and is_done(arena) then
+            EntityKill(entity)
+        elseif arena ~= nil then
+            table.insert(gates, { arena = arena, x = x, y = y })
         end
     end
+end
+
+local function get_gate_at(x, y)
+    for _, gate in ipairs(gates) do
+        if (x - gate.x) ^ 2 + (y - gate.y) ^ 2 <= GATE_RADIUS * GATE_RADIUS then
+            return gate
+        end
+    end
+end
+
+-- Returns the gate that somebody stands at, and who it is. It's the first of the living players if there are several, so
+-- everyone who has the gates loaded agrees on that.
+local function find_open_gate(living)
+    for _, peer_id in ipairs(living) do
+        local x, y = EntityGetTransform(ctx.players[peer_id].entity)
+        local gate = x and get_gate_at(x, y)
+        if gate then
+            return gate, peer_id
+        end
+    end
+end
+
+-- The list of gates is new every time.
+local function is_same_gate(a, b)
+    return a ~= nil and b ~= nil and a.arena == b.arena and a.x == b.x and a.y == b.y
 end
 
 local function update_gates(living)
-    local opened, opened_by
-    for arena, gate in pairs(gates) do
-        local peer_id = find_player_at(gate, living)
-        if peer_id ~= nil then
-            opened, opened_by = arena, peer_id
-        end
-    end
-    if opened == nil or is_moving or gathering.arena ~= opened then
-        gathering = { arena = opened, frames = 0 }
-        if opened ~= nil and opened_by == ctx.my_id and GameGetFrameNum() - last_warning > WARNING_INTERVAL then
+    local gate, opened_by = find_open_gate(living)
+    if gate == nil or is_moving or not is_same_gate(gathering.gate, gate) then
+        gathering = { gate = gate, frames = 0 }
+        if gate ~= nil and opened_by == ctx.my_id and GameGetFrameNum() - last_warning > WARNING_INTERVAL then
             last_warning = GameGetFrameNum()
-            rpc.warn(opened)
+            rpc.warn(gate.arena)
         end
         return
     end
     gathering.frames = gathering.frames + CHECK_INTERVAL
     if gathering.frames >= COUNTDOWN and opened_by == ctx.my_id then
         gathering = { frames = 0 }
-        rpc.start_fight(opened, gates[opened].x, gates[opened].y)
+        rpc.start_fight(gate.arena, gate.x, gate.y)
     end
 end
 
@@ -584,13 +597,13 @@ local function draw(living)
         return
     end
     GuiOptionsAdd(gui, GUI_OPTION.NonInteractive)
-    for arena, gate in pairs(gates) do
+    for _, gate in ipairs(gates) do
         if is_on_screen(gate.x, gate.y) then
             local status = #living > 1 and "Stand here, everyone is pulled in" or "Stand here"
-            if gathering.arena == arena then
+            if is_same_gate(gathering.gate, gate) then
                 status = "The fight starts in " .. seconds_left(gathering.frames, COUNTDOWN)
             end
-            draw_label(gate.x, gate.y - 20, { bosses[arena].name, status })
+            draw_label(gate.x, gate.y - 20, { bosses[gate.arena].name, status })
         end
     end
     local x, y = EntityGetTransform(ctx.my_player.entity)
@@ -604,9 +617,9 @@ end
 
 local function show_hint()
     local x, y = EntityGetTransform(ctx.my_player.entity)
-    for arena, gate in pairs(gates) do
-        if not shown_hint[arena] and x ~= nil and (gate.x - x) ^ 2 + (gate.y - y) ^ 2 < HINT_DISTANCE ^ 2 then
-            shown_hint[arena] = true
+    for _, gate in ipairs(gates) do
+        if not shown_hint[gate.arena] and x ~= nil and (gate.x - x) ^ 2 + (gate.y - y) ^ 2 < HINT_DISTANCE ^ 2 then
+            shown_hint[gate.arena] = true
             GamePrint("There is a boss arena at the red gate. Everyone is pulled in when somebody stands there")
         end
     end

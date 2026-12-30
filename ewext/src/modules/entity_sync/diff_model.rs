@@ -617,6 +617,8 @@ impl LocalDiffModelTracker {
                 handle.get_current_stains()?
             };
 
+        // Some component was removed since the snapshot of the entity was made.
+        let mut is_outdated = false;
         let mut any = false;
         for ai in handle
             .iter_all_components_of_type_including_disabled::<AIAttackComponent>(ComponentTag::None)
@@ -640,7 +642,10 @@ impl LocalDiffModelTracker {
             info.facing_direction = (sx.is_sign_positive(), sy.is_sign_positive());
             info.animations = sprites
                 .filter_map(|sprite| {
-                    let file = sprite.image_file().ok()?;
+                    let Ok(file) = sprite.image_file() else {
+                        is_outdated = true;
+                        return None;
+                    };
                     if file.ends_with(".xml") {
                         let animation = sprite.rect_animation().unwrap_or("".into());
                         sprite_animations.index_of(file, &animation).ok()
@@ -679,8 +684,12 @@ impl LocalDiffModelTracker {
                 const { ComponentTag::from_str("ew_synced_var") },
             )
             .filter_map(|a| {
+                let Ok(name) = a.name() else {
+                    is_outdated = true;
+                    return None;
+                };
                 Some((
-                    a.name().ok()?.to_string(),
+                    name.to_string(),
                     a.value_string().ok()?.to_string(),
                     a.value_int().ok()?,
                     a.value_float().ok()?,
@@ -688,6 +697,9 @@ impl LocalDiffModelTracker {
                 ))
             })
             .collect::<Vec<(String, String, i32, f32, bool)>>();
+        if is_outdated {
+            handle.refresh()?;
+        }
         if ignore_transfer {
             // Check if entity went out of range, remove and release authority if it did.
             let is_beyond_authority = (x as f32 - cam_pos.0).powi(2)
@@ -2072,13 +2084,16 @@ impl RemoteDiffModel {
             ai.set_ai_state(entity_info.ai_state)?;
             ai.set_m_ranged_attack_current_aim_angle(entity_info.ai_rotation)?;
         } else {
+            // Some sprite was removed since the snapshot of the entity was made.
+            let mut is_outdated = false;
             let sprites = handle.iter_all_components_of_type::<SpriteComponent>(ComponentTag::None);
             for (sprite, animation) in sprites
-                .filter(|sprite| {
-                    sprite
-                        .image_file()
-                        .map(|c| c.ends_with(".xml"))
-                        .unwrap_or(false)
+                .filter(|sprite| match sprite.image_file() {
+                    Ok(file) => file.ends_with(".xml"),
+                    Err(_) => {
+                        is_outdated = true;
+                        false
+                    }
                 })
                 .zip(entity_info.animations.iter())
             {
@@ -2099,6 +2114,9 @@ impl RemoteDiffModel {
                     sprite.set_rect_animation(ani.into())?;
                     sprite.set_next_rect_animation(ani.into())?;
                 }
+            }
+            if is_outdated {
+                handle.refresh()?;
             }
         }
         let laser = handle.try_get_first_component::<LaserEmitterComponent>(ComponentTag::None);

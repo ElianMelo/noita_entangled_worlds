@@ -1,4 +1,5 @@
 use std::num::NonZeroU16;
+use std::time::Instant;
 
 use bitcode::{Decode, Encode};
 
@@ -110,6 +111,8 @@ pub struct Chunk {
     // access pattern - see test_changed below, and commit 71c934d3 which made
     // this same call the first time.
     changed: Changed<bool, CHUNK_SQUARE>,
+    /// When changes of gas and fire were taken from the game the last time.
+    pub(super) last_airy_change: Option<Instant>,
 }
 
 struct Changed<T: Default, const N: usize>([T; N]);
@@ -189,6 +192,7 @@ impl Default for Chunk {
         Self {
             pixels: [4095; CHUNK_SQUARE],
             changed: Changed([false; CHUNK_SQUARE]),
+            last_airy_change: None,
         }
     }
 }

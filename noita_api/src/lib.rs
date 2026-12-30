@@ -1269,9 +1269,13 @@ impl ComponentData {
     }
 }
 const COMP_VEC_LEN: usize = 1;
+/// An entity isn't read again more often than this, in frames.
+const REFRESH_INTERVAL: i32 = 60;
 struct EntityData {
     tags: Tags<u16>, //[bool; TAG_LEN],
     phys_init: bool,
+    /// Frame of the last `EntityHandle::refresh`.
+    refreshed_at: Option<i32>,
     components: [SmallVec<[ComponentData; COMP_VEC_LEN]>; COMP_LEN],
 }
 // Arrays only implement Default up to 32 elements, so this can't be derived.
@@ -1280,6 +1284,7 @@ impl Default for EntityData {
         Self {
             tags: Tags(0),
             phys_init: false,
+            refreshed_at: None,
             components: std::array::from_fn(|_| SmallVec::new()),
         }
     }
@@ -1347,6 +1352,7 @@ impl EntityData {
             tags,
             components,
             phys_init: false,
+            refreshed_at: None,
         })
     }
     fn has_tag(&self, tag: CachedTag) -> bool {
@@ -1458,6 +1464,30 @@ impl EntityHandle<'_> {
     /// killed. Consumes the handle so nothing can read the emptied snapshot.
     pub fn forget(self) {
         self.manager.clear_current();
+    }
+    /// Reads the entity again, for when one of its components turned out to be
+    /// gone. Nothing tells the snapshot that the game or a script has removed a
+    /// component, and every attempt to read one of those writes an error with a
+    /// stack trace to the game's log. That was in every frame, for as long as
+    /// the entity lived.
+    pub fn refresh(&mut self) -> eyre::Result<()> {
+        let manager = &mut *self.manager;
+        let frame = manager.frame_num;
+        let old = &manager.current_data;
+        if manager.bypass_cache
+            || old
+                .refreshed_at
+                .is_some_and(|last| frame - last < REFRESH_INTERVAL)
+        {
+            return Ok(());
+        }
+        let phys_init = old.phys_init;
+        manager.current_data = EntityData {
+            phys_init,
+            refreshed_at: Some(frame),
+            ..EntityData::new(manager.current_entity)?
+        };
+        Ok(())
     }
     pub fn frame_num(&self) -> i32 {
         self.manager.frame_num

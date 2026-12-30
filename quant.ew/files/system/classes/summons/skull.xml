@@ -9,8 +9,8 @@
         <AnimalAIComponent
             attack_ranged_frames_between="70"
             attack_ranged_entity_file="mods/quant.ew/files/system/classes/summons/dark_flame.xml"
-            attack_melee_damage_min="0.2"
-            attack_melee_damage_max="0.3"
+            attack_melee_damage_min="0.13"
+            attack_melee_damage_max="0.2"
             needs_food="0"
             aggressiveness_min="100"
             aggressiveness_max="100"
