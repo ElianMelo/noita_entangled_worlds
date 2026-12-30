@@ -1,0 +1,16 @@
+<!-- Answers the howl of a wolf, form_attacks.lua moves it. Without the lifetime it would stay in the world if the game is
+     closed. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="600">
+    </LifetimeComponent>
+
+    <SpriteComponent
+        image_file="mods/quant.ew/files/system/classes/forms/spirit_wolf.xml"
+        rect_animation="run"
+        next_rect_animation="run"
+        alpha="0"
+        emissive="1"
+        z_index="0.65">
+    </SpriteComponent>
+</Entity>

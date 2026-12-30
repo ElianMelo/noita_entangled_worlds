@@ -1,5 +1,5 @@
 -- Guns stay what they are: only spells that change shots can be put into them. A gun that also shoots something else
--- would do it as fast as its own bullets. Melee weapons and horses take everything, their hits cast it. See
+-- would do it as fast as its own bullets. Melee weapons, horses and animals take everything, their hits cast it. See
 -- classes/on_hit.lua.
 
 -- Has the list of all spells, `spell_lookup`.

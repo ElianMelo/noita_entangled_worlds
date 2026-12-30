@@ -3,13 +3,14 @@
 -- The first slot is for the element and the last one for the core: the shot of a gun or the attack of a melee weapon.
 -- Spells only change what comes after them.
 --
--- What can be put into a weapon is its kit: parts.lua for guns, classes/melee_parts.lua for melee weapons and
--- classes/horse_parts.lua for horses.
+-- What can be put into a weapon is its kit: parts.lua for guns, classes/melee_parts.lua for melee weapons,
+-- classes/horse_parts.lua for horses, and classes/druid_parts.lua for staffs of druids.
 
 local EZWand = dofile_once("mods/quant.ew/files/lib/EZWand.lua")
 local gun_kit = dofile_once("mods/quant.ew/files/system/gun_drops/parts.lua")
 local melee_kit = dofile_once("mods/quant.ew/files/system/classes/melee_parts.lua")
 local horse_kit = dofile_once("mods/quant.ew/files/system/classes/horse_parts.lua")
+local druid_kit = dofile_once("mods/quant.ew/files/system/classes/druid_parts.lua")
 
 local fitting = {}
 
@@ -18,7 +19,7 @@ local BLOCK_FRAMES = 10
 local ELEMENT_SLOT = 0
 local MARKER = "ew_customizable_gun"
 
-local KITS = { gun_kit, melee_kit, horse_kit }
+local KITS = { gun_kit, melee_kit, horse_kit, druid_kit }
 
 -- All spells that are in a wand.
 function fitting.get_cards(wand)

@@ -160,7 +160,7 @@ local function build_settings()
                 {
                     id = "rebind_dash",
                     ui_name = "Dash button",
-                    ui_description = "press to dash to where you aim, only for warriors",
+                    ui_description = "press to dash to where you aim as a warrior, or to use the ability of your animal as a druid",
                     value_default = "20",
                     ui_fn = ui_get_input,
                     is_waiting_for_input = false,

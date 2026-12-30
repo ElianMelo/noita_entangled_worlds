@@ -1,0 +1,50 @@
+<!-- Where a panther has vanished. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="6">
+    </LifetimeComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="smoke"
+        gravity.y="-14"
+        count_min="12"
+        count_max="18"
+        x_pos_offset_min="-8"
+        x_pos_offset_max="8"
+        y_pos_offset_min="-8"
+        y_pos_offset_max="8"
+        x_vel_min="-32"
+        x_vel_max="32"
+        y_vel_min="-26"
+        y_vel_max="8"
+        lifetime_min="0.5"
+        lifetime_max="1.2"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="1"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_purple"
+        gravity.y="-10"
+        count_min="3"
+        count_max="5"
+        x_pos_offset_min="-8"
+        x_pos_offset_max="8"
+        y_pos_offset_min="-8"
+        y_pos_offset_max="8"
+        x_vel_min="-12"
+        x_vel_max="12"
+        y_vel_min="-16"
+        y_vel_max="4"
+        lifetime_min="0.3"
+        lifetime_max="0.7"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="1"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

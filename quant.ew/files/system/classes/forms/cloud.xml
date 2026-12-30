@@ -1,0 +1,28 @@
+<!-- The toxic cloud of a frog. It's only for the looks, form_attacks.lua hurts enemies in it. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="225">
+    </LifetimeComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_green"
+        gravity.y="-6"
+        count_min="1"
+        count_max="3"
+        x_pos_offset_min="-30"
+        x_pos_offset_max="30"
+        y_pos_offset_min="-26"
+        y_pos_offset_max="26"
+        x_vel_min="-8"
+        x_vel_max="8"
+        y_vel_min="-10"
+        y_vel_max="4"
+        lifetime_min="0.4"
+        lifetime_max="1.1"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="3"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

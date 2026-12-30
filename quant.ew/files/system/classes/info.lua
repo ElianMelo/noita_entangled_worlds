@@ -59,6 +59,18 @@ info.CLASSES = {
             "More damage costs 25% less for horses",
         },
     },
+    {
+        id = "druid",
+        name = "Druid",
+        image = dir .. "forms/items/wolf.png",
+        lines = {
+            "Turns into eight animals, every staff is another one.",
+            "Each has its own health, attack and way to move",
+            "Second ability of every animal (Q)",
+            "Animals have 25% more health, and recover 50% faster",
+            "More damage costs 25% less for these staffs",
+        },
+    },
 }
 
 function info.get_class(id)
@@ -82,9 +94,9 @@ info.FURY_FRAMES = 240
 info.DASH_FRAMES = 9
 info.DASH_COOLDOWN = 150
 info.DASH_SPEED = 430
--- Attacks of melee weapons and horses use it, see stamina.lua. Everyone has this much, some classes have more.
+-- Attacks of melee weapons, horses and animals use it, see stamina.lua. Everyone has this much, some classes have more.
 info.STAMINA = 100
-info.MORE_STAMINA = { warrior = 40, tamer = 30 }
+info.MORE_STAMINA = { warrior = 40, tamer = 30, druid = 20 }
 -- It comes back after this many frames without an attack, by this much per frame.
 info.STAMINA_WAIT = 25
 info.STAMINA_REGENERATION = 0.8
@@ -93,6 +105,13 @@ info.STAMINA_RECOVERED = 40
 info.MAGE_MANA = 25
 info.GUNNER_RELOAD_SPEED = 1.4
 info.TAMER_SPEED = 1.15
+-- What druids are better at when they turn into animals, others can do it too. `DRUID_CHANGE_HEAL` is percent of max
+-- health for turning into another animal, it works again after `DRUID_CHANGE_FRAMES`.
+info.DRUID_HEALTH = 25
+info.DRUID_RECOVERY = 1.5
+info.DRUID_COOLDOWN = 0.8
+info.DRUID_CHANGE_HEAL = 3
+info.DRUID_CHANGE_FRAMES = 600
 
 -- How much more damage they do for every level that was left behind. Guns, melee weapons and horses don't get better by
 -- themselves, more damage has to be bought for them, see core/item_level.lua.
@@ -105,6 +124,15 @@ info.STAFF_HEALTH_GROWTH = 0.3
 info.UPGRADE_DISCOUNT = 25
 -- Same for the health of creatures.
 info.SUMMON_HEALTH_GROWTH = 0.18
+-- How much more health animals have for every level of the staff.
+info.FORM_HEALTH_GROWTH = 0.25
+-- Which part of their health comes back per second, while the staff isn't used and while it is. The second one only
+-- starts when nothing has hurt them for `FORM_WAIT` frames.
+info.FORM_RECOVERY = 0.0167
+info.FORM_RECOVERY_IN_USE = 0.01
+info.FORM_WAIT = 300
+-- An animal without health can only be used again when it has this part of it.
+info.FORM_RECOVERED = 0.5
 
 -- Weapons of warriors, melee.lua has how each type of `attack` works. All of them can have an element, see
 -- gun_drops/elements.lua.
@@ -509,6 +537,301 @@ for _, horse in ipairs(info.HORSES) do
     horse.is_horse = true
 end
 
+-- Staffs of druids: whoever holds one is that animal, see druid.lua. Attacks and what is special about how they move
+-- are in form_attacks.lua. Values are the same as for weapons where they have the same name.
+--   health: what the animal can take before its player has to, 100 is as much as players have at the start
+--   resistance: percent less damage of a type, more if it's negative. `impact` is for things that fall or fly around,
+--     `toxic` for poison and radioactive things, `other` for everything that isn't in the list.
+--   speed, jump, fly: compared to walking, like for horses
+--   energy: how long it can fly compared to a player, or `flies` if it never has to stop
+--   gem: where the stone in the color of the element is, from the feet
+--   ability: what the dash button does, it can be used again after `cooldown` frames
+--   hint: shown when somebody turns into it for the first time
+-- Only for some animals, everything with `power` is a part of the damage:
+--   last: every third attack in a row
+--   rush, sprint: more damage and more speed when it has run far enough
+--   bleed, venom: `power` of every one of its `ticks`, they add up to `max` of them
+--   quake: when it lands after a deep fall
+--   wave, wave_distance: waves in the ground, see horses
+--   leech, swallow: percent of its health that comes back for a hit, or for enemies that are eaten
+--   leap: how far it jumps when the cursor isn't close, that's `near`
+--   ambush: the first hit while nobody sees it, it hides after `calm` frames without a fight
+info.FORMS = {
+    {
+        id = "EW_FORM_WOLF",
+        file = "wolf",
+        name = "wolf staff",
+        animal = "wolf",
+        attack = "bite",
+        damage_type = "DAMAGE_SLICE",
+        damage = 0.1,
+        stamina = 7,
+        dig = 4,
+        reach = 30,
+        reach_name = "Bite",
+        delay = 15,
+        knockback = 40,
+        width = 5,
+        health = 70,
+        resistance = { ice = 50, melee = 10, fire = -25 },
+        speed = 1.25,
+        jump = 1.2,
+        fly = 1,
+        energy = 0.6,
+        gem = { 7, -9 },
+        last = 1.8,
+        rush = 0.5,
+        sprint = 0.5,
+        bleed = { power = 0.12, ticks = 5, max = 5 },
+        ability = "howl",
+        ability_name = "Howl",
+        cooldown = 840,
+        pack = { size = 2, power = 0.6, frames = 360, speed = 190 },
+        lines = { "Faster and stronger while it runs", "Bites bleed, every third one is a pounce" },
+        ability_text = "Q: calls two spirit wolves",
+        hint = "Keep running to get faster and bite harder",
+    },
+    {
+        id = "EW_FORM_BEAR",
+        file = "bear",
+        name = "bear staff",
+        animal = "bear",
+        attack = "maul",
+        damage_type = "DAMAGE_MELEE",
+        damage = 0.3,
+        stamina = 16,
+        dig = 8,
+        reach = 34,
+        reach_name = "Claws",
+        delay = 30,
+        knockback = 200,
+        width = 7,
+        health = 120,
+        resistance = { melee = 40, projectile = 25, ice = 40, explosion = 20, fire = -30 },
+        speed = 0.95,
+        jump = 0.9,
+        fly = 1,
+        energy = 0.5,
+        gem = { 9, -12 },
+        last = 1.6,
+        wave = 0.5,
+        wave_distance = 2.4,
+        quake = { power = 0.8, radius = 48 },
+        ability = "roar",
+        ability_name = "Roar",
+        cooldown = 960,
+        roar = { power = 0.5, radius = 110, force = 330, heal = 25, guard = 50, frames = 300 },
+        lines = { "Two swipes, then a ground slam", "Deep falls hurt everyone below" },
+        ability_text = "Q: roars, heals, takes half damage",
+        hint = "Slow, but hard to stop. Jump down on enemies from high up",
+    },
+    {
+        id = "EW_FORM_BAT",
+        file = "bat",
+        name = "bat staff",
+        animal = "bat",
+        attack = "swoop",
+        damage_type = "DAMAGE_SLICE",
+        damage = 0.11,
+        stamina = 9,
+        dig = 3,
+        reach = 95,
+        reach_name = "Swoop",
+        charge_speed = 560,
+        delay = 12,
+        knockback = 25,
+        width = 6,
+        health = 40,
+        resistance = { explosion = -50, projectile = -20, toxic = 25, melee = -10 },
+        speed = 1.05,
+        jump = 1,
+        fly = 1.5,
+        flies = true,
+        gem = { 0, -5 },
+        leech = 4,
+        ability = "screech",
+        ability_name = "Screech",
+        cooldown = 480,
+        screech = { power = 1.2, reach = 120, force = 230 },
+        lines = { "Flies as long as it wants", "Dives through enemies, drinks blood" },
+        ability_text = "Q: screech through walls",
+        hint = "Fly as long as you want. Nothing hurts you while you dive",
+    },
+    {
+        id = "EW_FORM_SPIDER",
+        file = "spider",
+        name = "spider staff",
+        animal = "spider",
+        attack = "venom",
+        damage_type = "DAMAGE_PROJECTILE",
+        damage = 0.07,
+        stamina = 9,
+        dig = 3,
+        reach = 200,
+        reach_name = "Venom",
+        delay = 22,
+        knockback = 5,
+        width = 4,
+        health = 55,
+        resistance = { toxic = 75, impact = 25, fire = -50 },
+        speed = 1.15,
+        jump = 1.1,
+        fly = 1,
+        energy = 0.3,
+        gem = { -4, -8 },
+        climb_speed = 105,
+        venom = { power = 0.2, ticks = 4, max = 4 },
+        web = { power = 0.3, frames = 300, radius = 15 },
+        ability = "thread",
+        ability_name = "Thread",
+        cooldown = 180,
+        thread = { power = 2.5, reach = 220, speed = 520 },
+        lines = { "Climbs walls and ceilings", "Spits venom, leaves webs" },
+        ability_text = "Q: thread to walls and enemies",
+        hint = "Touch a wall or a ceiling to climb it in every direction",
+    },
+    {
+        id = "EW_FORM_FROG",
+        file = "frog",
+        name = "frog staff",
+        animal = "frog",
+        attack = "tongue",
+        damage_type = "DAMAGE_MELEE",
+        damage = 0.16,
+        stamina = 9,
+        dig = 3,
+        reach = 120,
+        reach_name = "Tongue",
+        delay = 26,
+        knockback = 260,
+        width = 5,
+        health = 60,
+        resistance = { toxic = 60, fire = 30, electricity = -50 },
+        speed = 1.2,
+        jump = 1.6,
+        fly = 1,
+        energy = 0,
+        breathes = true,
+        gem = { 1, -4 },
+        air_jumps = 3,
+        stomp = 1.3,
+        swallow = 8,
+        ability = "toxin",
+        ability_name = "Toxin",
+        cooldown = 360,
+        cloud = { power = 0.35, radius = 40, frames = 240 },
+        lines = { "Jumps three more times in the air", "Tongue pulls enemies, eats weak ones" },
+        ability_text = "Q: leaps from a toxic cloud",
+        hint = "It can't fly, but jump again in the air. Land on enemies to stomp them",
+    },
+    {
+        id = "EW_FORM_MOLE",
+        file = "mole",
+        name = "mole staff",
+        animal = "mole",
+        attack = "drill",
+        damage_type = "DAMAGE_SLICE",
+        damage = 0.045,
+        stamina = 0.45,
+        dig = 9,
+        reach = 20,
+        reach_name = "Claws",
+        delay = 14,
+        knockback = 20,
+        width = 6,
+        holds = true,
+        single = true,
+        health = 70,
+        resistance = { explosion = 50, impact = 75, projectile = -15 },
+        speed = 0.95,
+        jump = 0.95,
+        fly = 1,
+        energy = 0.4,
+        gem = { 5, -6 },
+        tunnel_speed = 135,
+        ability = "burrow",
+        ability_name = "Burrow",
+        cooldown = 540,
+        burrow = { power = 5, radius = 44, frames = 150, speed = 1.9 },
+        lines = { "Hold to dig in every direction", "Claws hit 8 times per second" },
+        ability_text = "Q: burrows, then bursts out",
+        hint = "Hold the attack button to dig to where you aim, also up",
+    },
+    {
+        id = "EW_FORM_PANTHER",
+        file = "panther",
+        name = "panther staff",
+        animal = "panther",
+        attack = "prowl",
+        damage_type = "DAMAGE_SLICE",
+        damage = 0.13,
+        stamina = 6,
+        dig = 4,
+        reach = 28,
+        reach_name = "Claws",
+        delay = 13,
+        knockback = 30,
+        crit = 5,
+        width = 5,
+        health = 55,
+        resistance = { melee = 20, ice = -25 },
+        speed = 1.45,
+        jump = 1.5,
+        fly = 1,
+        energy = 0.35,
+        gem = { 7, -8 },
+        near = 48,
+        leap = 130,
+        leap_power = 1.4,
+        backstab = 2,
+        ambush = 3,
+        calm = 240,
+        ability = "vanish",
+        ability_name = "Vanish",
+        cooldown = 720,
+        lines = { "Slashes, or leaps to a far cursor", "Hides without a fight, then 3x damage" },
+        ability_text = "Q: vanishes in smoke",
+        hint = "Nobody sees you after a while without a fight. Run against walls to run up",
+    },
+    {
+        id = "EW_FORM_TURTLE",
+        file = "turtle",
+        name = "turtle staff",
+        animal = "turtle",
+        attack = "roll",
+        damage_type = "DAMAGE_MELEE",
+        damage = 0.17,
+        stamina = 20,
+        dig = 5,
+        reach = 300,
+        reach_name = "Roll",
+        charge_speed = 300,
+        delay = 40,
+        knockback = 130,
+        width = 6,
+        parry = "destroy",
+        health = 100,
+        resistance = { projectile = 50, melee = 50, explosion = 40, impact = 60, electricity = -40 },
+        speed = 0.6,
+        jump = 0.75,
+        fly = 1,
+        energy = 0.8,
+        breathes = true,
+        gem = { -2, -10 },
+        roll = { frames = 75, bounce = 1.15, max = 2, guard = 80 },
+        ability = "shell",
+        ability_name = "Shell",
+        cooldown = 600,
+        shell = { power = 3, radius = 70, frames = 240, guard = 90 },
+        lines = { "Shell stops shots from behind", "Rolls, bounces make it stronger" },
+        ability_text = "Q: hides, reflects, then bursts",
+        hint = "Turn your back to enemies, shots from behind can't hurt you",
+    },
+}
+for _, form in ipairs(info.FORMS) do
+    form.is_form = true
+end
+
 -- Attacks can't take less time than this part of `delay`.
 info.MIN_DELAY = 0.55
 
@@ -543,9 +866,13 @@ function info.is_melee_weapon(id)
     return find(info.WEAPONS, id) ~= nil
 end
 
--- Everything that attacks with melee.lua, also horses.
+function info.get_form(id)
+    return find(info.FORMS, id)
+end
+
+-- Everything that attacks with melee.lua, also horses and animals.
 function info.get_weapon(id)
-    return find(info.WEAPONS, id) or info.get_horse(id)
+    return find(info.WEAPONS, id) or info.get_horse(id) or info.get_form(id)
 end
 
 function info.get_blade_file(weapon)
@@ -554,6 +881,11 @@ end
 
 function info.get_horse_image(horse, element)
     return dir .. "horses/items/" .. horse.file .. (element and "_" .. element.file or "") .. ".png"
+end
+
+-- What the staff looks like.
+function info.get_form_image(form, element)
+    return dir .. "forms/items/" .. form.file .. (element and "_" .. element.file or "") .. ".png"
 end
 
 -- There is a picture of everything for every element.
@@ -708,6 +1040,19 @@ info.PERKS = {
         "SAVING_GRACE",
         "CRITICAL_HIT",
         "FASTER_WANDS",
+        "EXTRA_MANA",
+        "MANA_FROM_KILLS",
+    },
+    druid = {
+        "VAMPIRISM",
+        "CONTACT_DAMAGE",
+        "NO_MORE_KNOCKBACK",
+        "STAINLESS_ARMOUR",
+        "SAVING_GRACE",
+        "CRITICAL_HIT",
+        "FASTER_WANDS",
+        "LUKKI_MINION",
+        "REVENGE_TENTACLE",
         "EXTRA_MANA",
         "MANA_FROM_KILLS",
     },

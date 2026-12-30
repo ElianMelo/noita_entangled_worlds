@@ -1,0 +1,28 @@
+<!-- Enemies that were bitten by a wolf. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="3">
+    </LifetimeComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_red"
+        gravity.y="90"
+        count_min="3"
+        count_max="5"
+        x_pos_offset_min="-3"
+        x_pos_offset_max="3"
+        y_pos_offset_min="-4"
+        y_pos_offset_max="4"
+        x_vel_min="-18"
+        x_vel_max="18"
+        y_vel_min="-24"
+        y_vel_max="6"
+        lifetime_min="0.2"
+        lifetime_max="0.5"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="1"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

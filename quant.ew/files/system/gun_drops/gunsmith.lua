@@ -1,4 +1,5 @@
--- A menu to buy more damage and attachments for the gun in your hand, or parts for your melee weapon or horse.
+-- A menu to buy more damage and attachments for the gun in your hand, or parts for your melee weapon or horse. Animals
+-- of druids only get more damage and health.
 -- Only the wallet of the local player is changed here, player_sync takes care of shared gold.
 
 local EZWand = dofile_once("mods/quant.ew/files/lib/EZWand.lua")
@@ -245,6 +246,10 @@ local function draw_damage(gun, state, level, x, y, right)
         "You can go up to level " .. limit .. " now, and one further after every Holy Mountain.",
         "Weapons that you find later start with higher levels, and have more slots.",
     }
+    if class_info.get_form(state.core.id) ~= nil then
+        local more_health = class_info.FORM_HEALTH_GROWTH * 100
+        table.insert(lines, 2, string.format("The animal also gets %.0f%% more health.", more_health))
+    end
     if has_discount(state.kit) then
         table.insert(lines, "Your class pays " .. class_info.UPGRADE_DISCOUNT .. "% less for this.")
     end
@@ -308,14 +313,11 @@ local function draw(gun)
 
     draw_text(left + 6, top + 4, (EZWand(gun):GetName()), YELLOW)
     local used_slots = state.slots - #state.free_slots
-    local summary = string.format(
-        "Points %d/%d   Slots %d/%d   Gold %d",
-        state.points,
-        state.kit.POINTS,
-        used_slots,
-        state.slots,
-        get_money()
-    )
+    local has_parts = #state.kit.CATEGORIES > 0
+    local summary = string.format("Slots %d/%d   Gold %d", used_slots, state.slots, get_money())
+    if has_parts then
+        summary = string.format("Points %d/%d   %s", state.points, state.kit.POINTS, summary)
+    end
     draw_text_right(right, top + 4, summary, WHITE)
 
     draw_categories(state, level, left + 6, top + 22)
@@ -332,7 +334,9 @@ local function draw(gun)
         end
     end
 
-    draw_text(left + 6, bottom - 13, "Every part takes one slot. Removing it returns half of its price.", GRAY)
+    local footer = has_parts and "Every part takes one slot. Removing it returns half of its price."
+        or "Put spells into the free slots, every hit of the animal casts them."
+    draw_text(left + 6, bottom - 13, footer, GRAY)
     if draw_button_right(right, bottom - 13, "[Close]", WHITE) then
         is_open = false
     end
@@ -363,7 +367,7 @@ function gunsmith.update()
             is_open = true
             missing_frames = 0
         elseif player_fns.is_my_player_in_control() then
-            GamePrint("Take a gun, a melee weapon or a horse into your hand to improve it")
+            GamePrint("Take a gun, a melee weapon, a horse or a druid staff into your hand to improve it")
         end
     end
     if not is_open then

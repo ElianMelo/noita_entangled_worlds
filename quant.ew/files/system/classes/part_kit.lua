@@ -1,6 +1,6 @@
--- What parts of melee weapons and parts of horses have in common. They are sold in the same shop as attachments of
--- guns, so kits have the same functions as gun_drops/parts.lua. Used by spells too, there can't be anything from the
--- rest of the mod.
+-- What parts of melee weapons and parts of horses have in common, staffs of druids use it too. They are sold in the
+-- same shop as attachments of guns, so kits have the same functions as gun_drops/parts.lua. Used by spells too, there
+-- can't be anything from the rest of the mod.
 
 local part_kit = {}
 

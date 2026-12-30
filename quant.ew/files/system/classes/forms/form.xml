@@ -1,0 +1,17 @@
+<!-- The animal that a player is, and the stone in the color of its element. druid.lua moves it and picks the pictures. -->
+<Entity tags="ew_form">
+    <SpriteComponent
+        _tags="animal"
+        image_file="mods/quant.ew/files/system/classes/forms/wolf.xml"
+        rect_animation="stand"
+        next_rect_animation="stand"
+        z_index="0.6">
+    </SpriteComponent>
+
+    <SpriteComponent
+        _tags="gem"
+        image_file="mods/quant.ew/files/system/classes/forms/gem.png"
+        emissive="1"
+        z_index="0.59">
+    </SpriteComponent>
+</Entity>

@@ -29,8 +29,8 @@ The folder is inside the Noita install. `../mods/quant.ew` and `../noita_proxy` 
 | Enemies drop their guns, or drop bags with classes on | `gun_drops`, `entity_sync_helper` | `gun_drops`, `gun_drop_chance` |
 | Elements, skins and attachments of guns (press B) | `gun_drops` | `classes` |
 | Magazines and fire modes of all guns (press R) | `gun_drops/magazines.lua` | same as `gun_drops` |
-| Levels of guns, melee weapons, horses and staffs, and buying them (press B) | `core/item_level.lua`, `gun_drops/gunsmith.lua` | none |
-| Classes: warrior, mage, gunner, summoner, horse tamer | `classes` | `classes`, off by default |
+| Levels of guns, melee weapons, horses, druid staffs and staffs, and buying them (press B) | `core/item_level.lua`, `gun_drops/gunsmith.lua` | none |
+| Classes: warrior, mage, gunner, summoner, horse tamer, druid | `classes` | `classes`, off by default |
 | Drop bags with something for the class of whoever opens them | `classes/drops.lua` | `class_drop_chance` |
 | Horses that follow players (press P) | `pets` | `pets` |
 | Shelves of shops in Holy Mountains, also when they were built in another player's game | `shop_shelves`, `wang_hooks` | none |
@@ -56,7 +56,7 @@ With classes on, guns have elements, skins, slots and attachments. There was a s
 
 Elements, attachments and the shot are all spells in the gun, that's how they are synced and saved. The element is in the first slot and the shot in the last one. All numbers and prices are in `gun_drops/parts.lua`, elements in `gun_drops/elements.lua`.
 
-To add an element: add it to `elements.lua`, with files for what it does to enemies in `gun_drops/elements/`, and add its colors to `ELEMENTS` in `scripts/make_class_art.py`. Melee weapons and horses use the same elements, but `classes/melee.lua` applies them there. An element with `only_for` is only for `guns` or `weapons`, `instead` is what old weapons with it get. Nothing on melee weapons may hurt players, the user asked for that, so they have a shockwave instead of explosions.
+To add an element: add it to `elements.lua`, with files for what it does to enemies in `gun_drops/elements/`, and add its colors to `ELEMENTS` in `scripts/make_class_art.py`. Melee weapons, horses and animals of druids use the same elements, but `classes/melee.lua` applies them there. An element with `only_for` is only for `guns` or `weapons`, `instead` is what old weapons with it get. Nothing on melee weapons may hurt players, the user asked for that, so they have a shockwave instead of explosions.
 
 To add an attachment: add it to `ATTACHMENTS` in `parts.lua`, draw its icon in `scripts/make_gun_art.py` (it draws the skins too), and run that script. Don't rename ids, they are in saved guns.
 
@@ -74,7 +74,7 @@ The user asked for low, fixed damage that players improve themselves. Numbers in
 
 # Classes
 
-`classes/info.lua` has all weapons of warriors, summoned creatures, class perks and numbers. Melee weapons, staffs, horses and guns are wands with one frozen spell in the last slot. `scripts/make_class_art.py` draws the weapons and staffs. Don't rename ids, they are in saved wands.
+`classes/info.lua` has all weapons of warriors, summoned creatures, class perks and numbers. Melee weapons, staffs, horses, druid staffs and guns are wands with one frozen spell in the last slot. `scripts/make_class_art.py` draws the weapons and staffs. Don't rename ids, they are in saved wands.
 
 Perks of the game that change the slots of wands don't know that the last slot is the weapon itself. `gun_drops/perks.lua` replaces what they do, and `gun_drops/weapon_repair.lua` repairs weapons that have lost that spell. Check new ways to change slots for the same problem.
 
@@ -82,11 +82,13 @@ The spell of a melee weapon only creates an invisible projectile (`blade.xml`). 
 
 Attacks cost stamina (`stamina.lua`, the player's own game counts it) and break blocks (`dig` in `melee.lua`). Parts for melee weapons are in `melee_parts.lua`, with the same functions as `gun_drops/parts.lua`, so `fitting.lua` and the shop work with both. To add a part: add it there, draw its icon in `scripts/make_melee_part_art.py`, and run that script. `part_kit.lua` has what parts of melee weapons and horses share.
 
-Other spells in melee weapons, staffs and horses are cast by every hit, not one after another like in a wand, the user asked for that. `gun.lua` keeps them out of the game's deck, `spell_caster.lua` runs the game's own code for them, and `on_hit.lua` decides what a hit casts, with mana and a short wait. Spells that change shots make the hit itself stronger. Only the game of the attacker decides, the others are told.
+Other spells in melee weapons, staffs, horses and druid staffs are cast by every hit, not one after another like in a wand, the user asked for that. `gun.lua` keeps them out of the game's deck, `spell_caster.lua` runs the game's own code for them, and `on_hit.lua` decides what a hit casts, with mana and a short wait. Spells that change shots make the hit itself stronger. Only the game of the attacker decides, the others are told.
 
 Whoever holds a horse rides it: `riding.lua` moves the picture and changes how fast its rider is, attacks and trampling are in `horse_attacks.lua`. Every breed has its own attack, the user asked for that, so a new breed needs a new one. Riders are only protected while the horse runs over enemies in an attack, not during kicks or the swarm. What goes on without the rider (wild horses, waves, images, flames) is an effect there, and what a breed does all the time (movement bar, swarm, hopping, images) is in `habits`. Every game works that out by itself from what it sees, `read_power` sends the parts where a small difference would matter. Breeds are in `info.HORSES`, their parts in `horse_parts.lua`, and `scripts/make_horse_art.py` draws all of it.
 
 Enemies leave drop bags, never finished weapons. There is one bag for the whole team, and the class is read when it's opened. The user asked for that, more things can go into bags later: `items.create_drop` decides what comes out. Same as with dropped gold, everyone has their own copy of the bag, and only the host decides who gets it. The host also saves the bags.
+
+Whoever holds a druid staff is its animal. This isn't the game's polymorph, the user asked for something different: they stay the same player, `druid.lua` only hides their body and draws the animal. Animals are in `info.FORMS`, and every one needs its own click attack (`types` in `form_attacks.lua`), ability for Q (`abilities`) and way to move (`habits`), the user asked for that. Horses and animals share `attack_tools.lua` for attacks and `speed.lua` for how fast their player is. An animal has its own health and resistances: `forms/absorb.lua` takes damage from it before the player's own health, and nothing changes max health. Without health left the player is human until the staff has recovered to `FORM_RECOVERED`, also while it isn't held. The player's own game counts that and saves it in the staff, others are only told who is human. Damage in the name of the world entity is never absorbed, the mod itself uses it. `druid_parts.lua` has no parts, only levels can be bought, and they also give health. `scripts/make_druid_art.py` draws the animals (every sheet needs the same eight animations), staffs and effects. Offers have many lines, check that the cards still fit on the screen after adding text.
 
 `outlines.lua` draws the line around summoned creatures from the game's own pictures when the game starts, nothing of it is in the repository.
 
@@ -113,4 +115,4 @@ To add an upgrade: add it to `NODES` in `roguelite.rs`, draw its icon in `roguel
 - More than one chat can work in this folder. Run `git status` and `git log` before editing or committing, and commit only your own files.
 - The repository is public. Commit with the GitHub no-reply address, not the real email from the git config.
 - Run `cargo fmt` and `cargo test --lib` in `noita_proxy` after changing it. Clippy reports `large_enum_variant` in `src/app.rs`, that comes from the original project.
-- The new features passed simulated tests, but as of v1.6.811 only parts of them have been confirmed in a real game.
+- The new features passed simulated tests, but as of v1.6.812 only parts of them have been confirmed in a real game.

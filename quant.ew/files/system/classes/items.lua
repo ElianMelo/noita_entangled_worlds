@@ -1,5 +1,5 @@
--- What classes are offered: melee weapons, wands, guns, staffs and horses. All of them are wands for the game, so they
--- are synced and saved like any other wand.
+-- What classes are offered: melee weapons, wands, guns, staffs, horses and animals. All of them are wands for the game,
+-- so they are synced and saved like any other wand.
 
 local EZWand = dofile_once("mods/quant.ew/files/lib/EZWand.lua")
 local stats = dofile_once("mods/quant.ew/files/core/player_stats.lua")
@@ -12,6 +12,8 @@ local wand_offer = dofile_once("mods/quant.ew/files/system/roguelite/wand_offer.
 
 local dir = "mods/quant.ew/files/system/classes/"
 local info = dofile_once(dir .. "info.lua")
+
+local druid = dofile_once(dir .. "druid.lua")
 
 local items = {}
 
@@ -60,7 +62,7 @@ local function create_weapon(name, image, grip, tip_x, action, slots, props, x, 
     return wand.entity_id
 end
 
--- Same for melee weapons and horses. The mana is only for spells that are put into the free slots.
+-- Same for melee weapons, horses and animals. The mana is only for spells that are put into the free slots.
 local function get_props(tier, delay)
     return {
         manaMax = 80 + 40 * tier,
@@ -155,12 +157,67 @@ local function get_horse(horse, element, tier)
     }
 end
 
+-- "Resists ice 50%, melee 10%" and "Weak to fire 25%", only the most important ones have enough space.
+local function get_resistance_lines(form)
+    local texts = { {}, {} }
+    for kind, percent in pairs(form.resistance) do
+        table.insert(texts[percent > 0 and 1 or 2], { kind = kind, percent = math.abs(percent) })
+    end
+    local lines = {}
+    for i, start in ipairs({ "Resists ", "Weak to " }) do
+        table.sort(texts[i], function(a, b)
+            if a.percent ~= b.percent then
+                return a.percent > b.percent
+            end
+            return a.kind < b.kind
+        end)
+        local parts = {}
+        for n = 1, math.min(#texts[i], 3 - i) do
+            table.insert(parts, texts[i][n].kind .. " " .. texts[i][n].percent .. "%")
+        end
+        if #parts > 0 then
+            table.insert(lines, start .. table.concat(parts, ", "))
+        end
+    end
+    return lines
+end
+
+local function get_form(form, element, tier)
+    local delay = get_delay(form, element)
+    local slots = get_slots(tier, MIN_MELEE_SLOTS)
+    local level = item_level.get_found(tier)
+    local name = get_name(form, element, level, "Oaken")
+    local image = info.get_form_image(form, element)
+    local health = druid.get_max_health(form, level) * HP
+    local lines = {
+        get_damage_text(form, element, level),
+        string.format("Health: %.0f, speed: %+.0f%%", health, (form.speed - 1) * 100),
+    }
+    for _, list in ipairs({ get_resistance_lines(form), form.lines, { form.ability_text } }) do
+        for _, line in ipairs(list) do
+            table.insert(lines, line)
+        end
+    end
+    table.insert(lines, element and element.description or "No element")
+    -- There is no space for more, the shop tells that hits cast the spells in them.
+    table.insert(lines, "Slots: " .. slots)
+    return {
+        card = { title = name, image = image, lines = lines, button = "[Take]" },
+        create = function(x, y)
+            local props = get_props(tier, delay)
+            local wand = create_weapon(name, image, { 5, 8 }, 15, form.id, slots, props, x, y, element)
+            item_level.set(wand, level)
+            return wand
+        end,
+    }
+end
+
 -- Melee weapons of older versions can have elements that only guns have now.
 function items.replace_element(wand)
     local core = fitting.get_core(wand)
     local weapon = core ~= nil and info.get_weapon(core.id)
-    -- Horses never had them.
-    if not weapon or info.get_horse(core.id) ~= nil then
+    -- Horses and animals never had them.
+    if not weapon or weapon.is_horse or weapon.is_form then
         return
     end
     for _, card in ipairs(fitting.get_cards(wand)) do
@@ -265,7 +322,7 @@ local function get_wand(tier, number, i)
     }
 end
 
--- `create` is get_melee_weapon or get_horse. Not having one is as likely as every element.
+-- `create` is get_melee_weapon, get_horse or get_form. Not having one is as likely as every element.
 local function with_random_element(create, thing, tier)
     local possible = elements.get_for("weapons")
     return create(thing, possible[Random(0, #possible)], tier)
@@ -279,6 +336,8 @@ function items.create_drop(class, stage, x, y)
         return with_random_element(get_melee_weapon, info.WEAPONS[Random(1, #info.WEAPONS)], tier).create(x, y - 4)
     elseif class == "tamer" then
         return with_random_element(get_horse, info.HORSES[Random(1, #info.HORSES)], tier).create(x, y - 4)
+    elseif class == "druid" then
+        return with_random_element(get_form, info.FORMS[Random(1, #info.FORMS)], tier).create(x, y - 4)
     elseif class == "summoner" then
         return get_staff(info.SUMMONS[Random(1, #info.SUMMONS)], tier).create(x, y - 4)
     elseif class == "gunner" then
@@ -312,6 +371,10 @@ function items.roll(class, number, stage)
     elseif class == "tamer" then
         for _, horse in ipairs(pick(info.HORSES, choices)) do
             table.insert(result, with_random_element(get_horse, horse, tier))
+        end
+    elseif class == "druid" then
+        for _, form in ipairs(pick(info.FORMS, choices)) do
+            table.insert(result, with_random_element(get_form, form, tier))
         end
     elseif class == "summoner" then
         for _, summon in ipairs(pick(info.SUMMONS, choices)) do

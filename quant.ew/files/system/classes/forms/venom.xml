@@ -1,0 +1,28 @@
+<!-- Enemies with the venom of a spider. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="3">
+    </LifetimeComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_green_bright"
+        gravity.y="50"
+        count_min="3"
+        count_max="5"
+        x_pos_offset_min="-3"
+        x_pos_offset_max="3"
+        y_pos_offset_min="-4"
+        y_pos_offset_max="4"
+        x_vel_min="-14"
+        x_vel_max="14"
+        y_vel_min="-20"
+        y_vel_max="4"
+        lifetime_min="0.2"
+        lifetime_max="0.5"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="1"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

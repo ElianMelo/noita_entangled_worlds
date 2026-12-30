@@ -7,7 +7,8 @@
 --   flail: spins while the button is held, and is thrown when it's released
 --   boomerang: hits on the way out and on the way back, and can't be thrown again before that
 --   yoyo: follows the cursor while the button is held
--- Attacks of horses are in horse_attacks.lua, and everything else about them in riding.lua.
+-- Attacks of horses are in horse_attacks.lua, and everything else about them in riding.lua. The ones of druids that
+-- have turned into an animal are in form_attacks.lua, and the rest about that in druid.lua.
 --
 -- The spell of a weapon only creates an invisible projectile, everyone's game sees that and does the whole attack by
 -- itself, like with all other shots. Hits aren't left to the game: a blade isn't a point that flies, one swing should
@@ -19,7 +20,9 @@ local fitting = dofile_once("mods/quant.ew/files/system/gun_drops/fitting.lua")
 local gun_parts = dofile_once("mods/quant.ew/files/system/gun_drops/parts.lua")
 
 local dir = "mods/quant.ew/files/system/classes/"
+local form_attacks = dofile_once(dir .. "form_attacks.lua")
 local horse_attacks = dofile_once(dir .. "horse_attacks.lua")
+local tools = dofile_once(dir .. "attack_tools.lua")
 local info = dofile_once(dir .. "info.lua")
 local on_hit = dofile_once(dir .. "on_hit.lua")
 local stamina = dofile_once(dir .. "stamina.lua")
@@ -46,7 +49,7 @@ local WAVE_FORCE = 130
 local TWO_PI = 2 * math.pi
 
 local by_file = {}
-for _, list in ipairs({ info.WEAPONS, info.HORSES }) do
+for _, list in ipairs({ info.WEAPONS, info.HORSES, info.FORMS }) do
     for _, weapon in ipairs(list) do
         by_file[info.get_blade_file(weapon)] = weapon
     end
@@ -548,11 +551,13 @@ local function get_herd(entity)
     return genome and ComponentGetValue2(genome, "herd_id")
 end
 
--- Swords send shots of enemies back, other heavy weapons destroy them. `half_angle` is half of what is covered.
+-- Swords send shots of enemies back, other heavy weapons destroy them. `half_angle` is half of what is covered. Returns
+-- how many shots there were.
 local function parry(attack, x, y, radius, half_angle)
     local kind = attack.weapon.parry
+    local amount = 0
     if kind == nil then
-        return
+        return amount
     end
     for _, entity in ipairs(EntityGetInRadiusWithTag(x, y, radius + 6, "projectile") or {}) do
         local projectile = EntityGetFirstComponentIncludingDisabled(entity, "ProjectileComponent")
@@ -565,6 +570,7 @@ local function parry(attack, x, y, radius, half_angle)
             local away = math.abs((angle - attack.angle + math.pi) % TWO_PI - math.pi)
             local is_enemy = shooter ~= 0 and EntityGetIsAlive(shooter) and not is_friend(attack.shooter, shooter)
             if is_enemy and away <= half_angle then
+                amount = amount + 1
                 EntityLoad(dir .. "spark.xml", shot_x, shot_y)
                 if kind == "destroy" then
                     EntityKill(entity)
@@ -582,6 +588,7 @@ local function parry(attack, x, y, radius, half_angle)
             end
         end
     end
+    return amount
 end
 
 ---- Types of attacks. All of them are called once per frame, and return true when they are over.
@@ -696,7 +703,8 @@ local function hit_around(attack, x, y, radius, power, from_x, from_y)
         local target_x, target_y = EntityGetTransform(target.entity)
         local is_near = (target_x - x) ^ 2 + (target_y - y) ^ 2 <= radius * radius
         if is_near and (can_reach(start_x, start_y, target) or can_reach(from_x, from_y, target)) then
-            hit(attack, target.entity, target_x, target_y, power, math.atan2(target_y - y, target_x - x))
+            local touch = attack.touch or hit
+            touch(attack, target.entity, target_x, target_y, power, math.atan2(target_y - y, target_x - x))
         end
     end
 end
@@ -860,9 +868,9 @@ function types.yoyo(attack)
     return false
 end
 
----- Horses
+---- Horses and animals
 
-horse_attacks.set_tools({
+for name, tool in pairs({
     block = block,
     create_picture = create_picture,
     find_targets = find_targets,
@@ -871,22 +879,29 @@ horse_attacks.set_tools({
     get_length = get_length,
     hit = hit,
     hit_around = hit_around,
+    is_facing_away = is_facing_away,
     is_holding = is_holding,
     is_on_line = function(entity, width, x1, y1, x2, y2)
         return get_entry(get_box(entity, width), x1, y1, x2, y2) ~= nil
     end,
+    parry = parry,
     read_bonus = read_bonus,
     strike = strike,
-})
-for name, attack in pairs(horse_attacks.types) do
-    types[name] = attack
+    throw_back = throw_back,
+}) do
+    tools[name] = tool
+end
+for _, more in ipairs({ horse_attacks.types, form_attacks.types }) do
+    for name, attack in pairs(more) do
+        types[name] = attack
+    end
 end
 
 melee.trample = horse_attacks.trample
 melee.move_horse = horse_attacks.move
 
--- Returns what the horse of this player does at the moment, see `set_ride` in horse_attacks.lua. nil if it doesn't
--- attack.
+-- Returns what the horse or the animal of this player does at the moment, see `set_ride` in attack_tools.lua. nil if it
+-- doesn't attack.
 function melee.get_ride(player)
     for _, attack in ipairs(attacks) do
         if attack.shooter == player and attack.ride ~= nil then
@@ -898,7 +913,8 @@ end
 ---- All attacks
 
 local function finish(attack)
-    if EntityGetIsAlive(attack.projectile) then
+    attack.is_done = true
+    if attack.projectile ~= nil and EntityGetIsAlive(attack.projectile) then
         EntityKill(attack.projectile)
     end
     for _, picture in pairs(attack.pictures) do
@@ -908,6 +924,52 @@ local function finish(attack)
     end
 end
 
+-- Whether this player still does something that has to end first.
+function melee.is_attacking(player)
+    for _, attack in ipairs(attacks) do
+        if attack.shooter == player then
+            return true
+        end
+    end
+    return false
+end
+
+local function create_attack(shooter, wand, weapon, element, angle)
+    local x, y = get_hand(shooter)
+    return {
+        weapon = melee.get_improved(weapon, wand),
+        element = element,
+        shooter = shooter,
+        wand = wand,
+        angle = angle,
+        -- Swings to the left go the other way around, both start above the head.
+        side = math.cos(angle) >= 0 and 1 or -1,
+        frame = 0,
+        x = x,
+        y = y,
+        hits = {},
+        holes = {},
+        pictures = {},
+        bonus = on_hit.get_bonus(on_hit.get_spells(wand), shooter),
+    }
+end
+
+-- An attack without a shot. `act` does it, like the types of attacks above. `values` are added to it.
+function melee.start_ability(player, wand, act, angle, values)
+    local weapon, element = melee.inspect(wand)
+    if weapon == nil then
+        return
+    end
+    local attack = create_attack(player, wand, weapon, element, angle)
+    attack.act = act
+    for name, value in pairs(values) do
+        attack[name] = value
+    end
+    read_bonus(attack)
+    table.insert(attacks, attack)
+    return attack
+end
+
 -- Called for every shot of everyone, after spells and perks have changed it.
 function melee.on_shot(shooter, projectile)
     local weapon = melee.get_weapon(projectile)
@@ -915,10 +977,7 @@ function melee.on_shot(shooter, projectile)
         return
     end
     local wand = player_fns.get_active_held_item(shooter)
-    local is_busy = false
-    for _, attack in ipairs(attacks) do
-        is_busy = is_busy or (attack.shooter == shooter and (weapon.single or weapon.is_horse))
-    end
+    local is_busy = (weapon.single or weapon.is_horse or weapon.is_form) and melee.is_attacking(shooter)
     if wand == nil or wand == 0 or not EntityGetIsAlive(wand) or is_busy then
         EntityKill(projectile)
         return
@@ -941,25 +1000,9 @@ function melee.on_shot(shooter, projectile)
         EntityKill(projectile)
         return
     end
-    local angle = get_aim(shooter)
-    local attack = {
-        weapon = melee.get_improved(weapon, wand),
-        element = element,
-        shooter = shooter,
-        wand = wand,
-        projectile = projectile,
-        step = fighter.step,
-        angle = angle,
-        -- Swings to the left go the other way around, both start above the head.
-        side = math.cos(angle) >= 0 and 1 or -1,
-        frame = 0,
-        x = swing_x,
-        y = swing_y,
-        hits = {},
-        holes = {},
-        pictures = {},
-        bonus = on_hit.get_bonus(on_hit.get_spells(wand), shooter),
-    }
+    local attack = create_attack(shooter, wand, weapon, element, get_aim(shooter))
+    attack.projectile = projectile
+    attack.step = fighter.step
     read_projectile(attack)
     -- Horses, and attacks that depend on how long the button is held, count it by themselves.
     if not weapon.single and not weapon.is_horse then
@@ -981,9 +1024,9 @@ local function update_attack(attack)
     if attack.frame > MAX_FRAMES and not attack.weapon.holds then
         return true
     end
-    local is_over = types[attack.weapon.attack](attack)
+    local is_over = (attack.act or types[attack.weapon.attack])(attack)
     -- Particles and other things that spells have added are at the tip.
-    if EntityGetIsAlive(attack.projectile) then
+    if attack.projectile ~= nil and EntityGetIsAlive(attack.projectile) then
         EntitySetTransform(attack.projectile, attack.x, attack.y)
         local velocity = EntityGetFirstComponentIncludingDisabled(attack.projectile, "VelocityComponent")
         if velocity ~= nil then
@@ -1012,7 +1055,9 @@ function melee.update()
             table.insert(attacks, attack)
         end
     end
+    tools.update()
     horse_attacks.update()
+    form_attacks.update()
     show_wands()
     update_stamina()
 

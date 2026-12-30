@@ -1,0 +1,50 @@
+<!-- When somebody turns into an animal or back. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="4">
+    </LifetimeComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_green_bright"
+        gravity.y="30"
+        count_min="8"
+        count_max="12"
+        x_pos_offset_min="-7"
+        x_pos_offset_max="7"
+        y_pos_offset_min="-9"
+        y_pos_offset_max="9"
+        x_vel_min="-45"
+        x_vel_max="45"
+        y_vel_min="-60"
+        y_vel_max="20"
+        lifetime_min="0.3"
+        lifetime_max="0.8"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="1"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_green"
+        gravity.y="-10"
+        count_min="6"
+        count_max="9"
+        x_pos_offset_min="-5"
+        x_pos_offset_max="5"
+        y_pos_offset_min="-7"
+        y_pos_offset_max="7"
+        x_vel_min="-22"
+        x_vel_max="22"
+        y_vel_min="-40"
+        y_vel_max="5"
+        lifetime_min="0.4"
+        lifetime_max="1"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="1"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

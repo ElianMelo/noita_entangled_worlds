@@ -1,0 +1,32 @@
+<!-- On enemies that have heard the screech of a bat. -->
+<Entity>
+    <InheritTransformComponent>
+    </InheritTransformComponent>
+
+    <GameEffectComponent
+        effect="CONFUSION"
+        frames="150">
+    </GameEffectComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_yellow"
+        gravity.y="0"
+        count_min="1"
+        count_max="1"
+        x_pos_offset_min="-5"
+        x_pos_offset_max="5"
+        y_pos_offset_min="-12"
+        y_pos_offset_max="-8"
+        x_vel_min="-10"
+        x_vel_max="10"
+        y_vel_min="-8"
+        y_vel_max="0"
+        lifetime_min="0.2"
+        lifetime_max="0.5"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="3"
+        emission_interval_max_frames="8"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

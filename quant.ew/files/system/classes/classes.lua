@@ -19,9 +19,11 @@ local wand_swap = dofile_once("mods/quant.ew/files/system/roguelite/wand_swap.lu
 local wands = dofile_once("mods/quant.ew/files/system/roguelite/wands.lua")
 local info = dofile_once(dir .. "info.lua")
 local items = dofile_once(dir .. "items.lua")
+local druid = dofile_once(dir .. "druid.lua")
 local drops = dofile_once(dir .. "drops.lua")
 local melee = dofile_once(dir .. "melee.lua")
 local riding = dofile_once(dir .. "riding.lua")
+local speed = dofile_once(dir .. "speed.lua")
 local summons = dofile_once(dir .. "summons.lua")
 local warrior = dofile_once(dir .. "warrior.lua")
 
@@ -88,6 +90,7 @@ function module.on_should_send_updates()
     if module.get_class() ~= "" then
         rpc.set_class(module.get_class())
     end
+    druid.send_state()
     drops.send_all()
 end
 
@@ -253,6 +256,8 @@ end
 function module.on_world_update()
     summons.update()
     riding.update()
+    druid.update()
+    speed.update()
     melee.update()
     local player = player_fns.is_my_player_in_control() and ctx.my_player.entity or nil
     local class = module.get_class()

@@ -1,5 +1,5 @@
--- Guns, melee weapons, horses and staffs have a level, and do more damage with every level. It's saved in the weapon,
--- so every game knows the level of everyone's weapons.
+-- Guns, melee weapons, horses, animals of druids and staffs have a level, and do more damage with every level. It's
+-- saved in the weapon, so every game knows the level of everyone's weapons.
 --
 -- Weapons do little damage at first, and don't get better by themselves. What is found later has a somewhat higher
 -- level, but most of it has to be bought (gun_drops/gunsmith.lua). How far players have got decides how much they can

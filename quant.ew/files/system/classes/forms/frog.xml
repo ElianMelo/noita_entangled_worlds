@@ -1,0 +1,10 @@
+<Sprite filename="mods/quant.ew/files/system/classes/forms/frog.png" offset_x="26" offset_y="34" default_animation="stand">
+    <RectAnimation name="stand" pos_x="0" pos_y="0" frame_count="6" frame_width="53" frame_height="41" frame_wait="0.3" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="walk" pos_x="0" pos_y="41" frame_count="2" frame_width="53" frame_height="41" frame_wait="0.1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="run" pos_x="0" pos_y="82" frame_count="2" frame_width="53" frame_height="41" frame_wait="0.07" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="jump" pos_x="0" pos_y="123" frame_count="1" frame_width="53" frame_height="41" frame_wait="1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="crouch" pos_x="0" pos_y="164" frame_count="1" frame_width="53" frame_height="41" frame_wait="1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="attack" pos_x="0" pos_y="205" frame_count="1" frame_width="53" frame_height="41" frame_wait="1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="leap" pos_x="0" pos_y="246" frame_count="1" frame_width="53" frame_height="41" frame_wait="1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="special" pos_x="0" pos_y="287" frame_count="1" frame_width="53" frame_height="41" frame_wait="1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+</Sprite>

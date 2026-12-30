@@ -1,0 +1,10 @@
+<!-- On a panther that hides. It's renewed while it does. -->
+<Entity>
+    <InheritTransformComponent>
+    </InheritTransformComponent>
+
+    <GameEffectComponent
+        effect="INVISIBILITY"
+        frames="30">
+    </GameEffectComponent>
+</Entity>

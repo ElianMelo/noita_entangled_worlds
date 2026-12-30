@@ -1,5 +1,5 @@
--- Attacks of warriors and horses, and summons of staffs. They can't be found anywhere, as the spawn probability
--- is 0.
+-- Attacks of warriors, horses and animals of druids, and summons of staffs. They can't be found anywhere, as the spawn
+-- probability is 0.
 local dir = "mods/quant.ew/files/system/classes/"
 
 local info = dofile_once(dir .. "info.lua")
@@ -79,6 +79,10 @@ for _, weapon in ipairs(info.WEAPONS) do
 end
 for _, horse in ipairs(info.HORSES) do
     add_weapon(horse, info.get_horse_image(horse))
+end
+
+for _, form in ipairs(info.FORMS) do
+    add_weapon(form, info.get_form_image(form))
 end
 
 for _, kit in ipairs({ melee_parts, horse_parts }) do

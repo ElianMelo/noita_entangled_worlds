@@ -27,6 +27,9 @@ for _, element in ipairs({ false, unpack(gun_parts.ELEMENTS) }) do
     for _, horse in ipairs(info.HORSES) do
         spells[info.get_horse_image(horse, element or nil)] = horse.id
     end
+    for _, form in ipairs(info.FORMS) do
+        spells[info.get_form_image(form, element or nil)] = form.id
+    end
 end
 for _, summon in ipairs(info.SUMMONS) do
     spells[dir .. "staff_" .. summon.file .. "_sprite.xml"] = summon.id

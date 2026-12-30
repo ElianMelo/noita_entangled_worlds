@@ -1,10 +1,31 @@
-## Noita Entangled Worlds v1.6.811 (custom build)
+## Noita Entangled Worlds v1.6.812 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**New class: Druid.** With classes on, druids get staffs, and every staff turns you into another animal while you hold it. This isn't the polymorph potion: you keep your inventory, your perks and your own health. Click to attack, press **Q** for the second ability:
+
+- **Wolf**: gets faster and bites harder while it runs. Bites bleed, every third one is a pounce. **Q** calls two spirit wolves.
+- **Bear**: two swipes, then a slam that sends rocks through the ground. Deep falls hurt everyone below. **Q** roars, which scares enemies, heals the bear and halves damage for a few seconds.
+- **Bat**: flies as long as it wants, dives through enemies and drinks their blood. **Q** is a screech that goes through walls and confuses enemies.
+- **Spider**: climbs walls and ceilings, and spits venom. Drops that miss become webs. **Q** shoots a thread that pulls it to walls and enemies.
+- **Frog**: can't fly, but jumps three more times in the air and stomps on enemies. Its tongue pulls them, weak ones are eaten. **Q** leaps away from a toxic cloud.
+- **Mole**: hold the button to dig tunnels in every direction. **Q** hides in the ground, press it again to burst out.
+- **Panther**: slashes, or leaps to your cursor if it's further away. Runs up walls, and nobody sees it after a while without a fight: the next attack does three times as much damage. **Q** vanishes at once.
+- **Turtle**: its shell stops shots from behind. It rolls, and hits harder every time it bounces. **Q** hides in the shell and sends shots back, press it again to burst.
+
+**Health of the animals:**
+
+- Every animal has its own health, resistances and weaknesses. The bar for it is below you, and your own health is only used when it's empty.
+- Without health left you are human again until the staff has recovered half of it. That also happens while you use another staff, so it's good to have several.
+- Druids have animals with 25% more health that recover 50% faster, can use **Q** 20% sooner, and heal a bit when they change into another animal. Other classes can use the staffs too.
+
+**Staffs of druids** come in offers and drop bags, and can have the same elements as melee weapons. Press **B** to buy levels, they give the animal more damage and more health. Every hit casts the spells in the free slots.
+
+## Added in v1.6.811
 
 **Every horse attacks in its own way now, and there are two new ones.** Before, all of them did the same charge:
 

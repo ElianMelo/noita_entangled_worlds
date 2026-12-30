@@ -1,0 +1,32 @@
+<!-- On enemies with the venom of a spider, and in its webs. -->
+<Entity>
+    <InheritTransformComponent>
+    </InheritTransformComponent>
+
+    <GameEffectComponent
+        effect="MOVEMENT_SLOWER_2X"
+        frames="100">
+    </GameEffectComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_white"
+        gravity.y="0"
+        count_min="1"
+        count_max="1"
+        x_pos_offset_min="-5"
+        x_pos_offset_max="5"
+        y_pos_offset_min="-6"
+        y_pos_offset_max="6"
+        x_vel_min="-2"
+        x_vel_max="2"
+        y_vel_min="0"
+        y_vel_max="6"
+        lifetime_min="0.2"
+        lifetime_max="0.5"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="4"
+        emission_interval_max_frames="10"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

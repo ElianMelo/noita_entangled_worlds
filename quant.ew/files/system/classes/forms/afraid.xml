@@ -1,0 +1,10 @@
+<!-- On enemies that have heard the roar of a bear. -->
+<Entity>
+    <InheritTransformComponent>
+    </InheritTransformComponent>
+
+    <GameEffectComponent
+        effect="MOVEMENT_SLOWER"
+        frames="180">
+    </GameEffectComponent>
+</Entity>

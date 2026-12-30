@@ -8,6 +8,7 @@ local stats = dofile_once("mods/quant.ew/files/core/player_stats.lua")
 
 local dir = "mods/quant.ew/files/system/classes/"
 local info = dofile_once(dir .. "info.lua")
+local druid = dofile_once(dir .. "druid.lua")
 
 local warrior = {}
 
@@ -60,7 +61,7 @@ end
 
 -- Others can use the weapons too, but they aren't as good with them.
 function melee.get_multiplier(player, weapon)
-    if weapon.is_horse or not is_warrior(player) then
+    if weapon.is_horse or weapon.is_form or not is_warrior(player) then
         return 1
     end
     return 1 + warrior.get_fury(player) * info.FURY_DAMAGE / 100
@@ -164,7 +165,11 @@ function warrior.update(player)
         was_hint_shown = true
         GamePrint("Press " .. get_key_name() .. " to dash to where you aim, nothing hurts you during it")
     end
-    local can_dash = not ctx.is_texting and not ctx.is_inventory_open and GameGetFrameNum() >= dash_ready_frame
+    -- Animals use the same button for what they can do, see druid.lua.
+    local can_dash = not ctx.is_texting
+        and not ctx.is_inventory_open
+        and not druid.is_animal(ctx.my_id)
+        and GameGetFrameNum() >= dash_ready_frame
     if can_dash and InputIsKeyJustDown(get_key()) then
         start_dash(player)
     end
