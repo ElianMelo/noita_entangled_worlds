@@ -76,13 +76,15 @@ The user asked for low, fixed damage that players improve themselves. Numbers in
 
 `classes/info.lua` has all weapons of warriors, summoned creatures, class perks and numbers. Melee weapons, staffs, horses and guns are wands with one frozen spell in the last slot. `scripts/make_class_art.py` draws the weapons and staffs. Don't rename ids, they are in saved wands.
 
+Perks of the game that change the slots of wands don't know that the last slot is the weapon itself. `gun_drops/perks.lua` replaces what they do, and `gun_drops/weapon_repair.lua` repairs weapons that have lost that spell. Check new ways to change slots for the same problem.
+
 The spell of a melee weapon only creates an invisible projectile (`blade.xml`). `classes/melee.lua` sees it and does the attack: it moves the pictures and finds out who is hit, for all players in every game. What is seen has to be what hits, like in Terraria, the user asked for that: the tip of the picture and the edge of the trail are always at the `reach` of the weapon. `classes/warrior.lua` has fury, the dash and healing for kills.
 
 Attacks cost stamina (`stamina.lua`, the player's own game counts it) and break blocks (`dig` in `melee.lua`). Parts for melee weapons are in `melee_parts.lua`, with the same functions as `gun_drops/parts.lua`, so `fitting.lua` and the shop work with both. To add a part: add it there, draw its icon in `scripts/make_melee_part_art.py`, and run that script. `part_kit.lua` has what parts of melee weapons and horses share.
 
 Other spells in melee weapons, staffs and horses are cast by every hit, not one after another like in a wand, the user asked for that. `gun.lua` keeps them out of the game's deck, `spell_caster.lua` runs the game's own code for them, and `on_hit.lua` decides what a hit casts, with mana and a short wait. Spells that change shots make the hit itself stronger. Only the game of the attacker decides, the others are told.
 
-Whoever holds a horse rides it: `riding.lua` moves the picture and changes how fast its rider is, the charge and trampling are in `melee.lua`. Breeds are in `info.HORSES`, their parts in `horse_parts.lua`, and `scripts/make_horse_art.py` draws all of it.
+Whoever holds a horse rides it: `riding.lua` moves the picture and changes how fast its rider is, attacks and trampling are in `horse_attacks.lua`. Every breed has its own attack, the user asked for that, so a new breed needs a new one. Riders are only protected while the horse runs over enemies in an attack, not during kicks or the swarm. What goes on without the rider (wild horses, waves, images, flames) is an effect there, and what a breed does all the time (movement bar, swarm, hopping, images) is in `habits`. Every game works that out by itself from what it sees, `read_power` sends the parts where a small difference would matter. Breeds are in `info.HORSES`, their parts in `horse_parts.lua`, and `scripts/make_horse_art.py` draws all of it.
 
 Enemies leave drop bags, never finished weapons. There is one bag for the whole team, and the class is read when it's opened. The user asked for that, more things can go into bags later: `items.create_drop` decides what comes out. Same as with dropped gold, everyone has their own copy of the bag, and only the host decides who gets it. The host also saves the bags.
 
@@ -111,4 +113,4 @@ To add an upgrade: add it to `NODES` in `roguelite.rs`, draw its icon in `roguel
 - More than one chat can work in this folder. Run `git status` and `git log` before editing or committing, and commit only your own files.
 - The repository is public. Commit with the GitHub no-reply address, not the real email from the git config.
 - Run `cargo fmt` and `cargo test --lib` in `noita_proxy` after changing it. Clippy reports `large_enum_variant` in `src/app.rs`, that comes from the original project.
-- The new features passed simulated tests, but as of v1.6.810 only parts of them have been confirmed in a real game.
+- The new features passed simulated tests, but as of v1.6.811 only parts of them have been confirmed in a real game.

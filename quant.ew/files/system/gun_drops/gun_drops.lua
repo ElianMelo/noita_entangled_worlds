@@ -12,6 +12,7 @@ local parts = dofile_once("mods/quant.ew/files/system/gun_drops/parts.lua")
 local dir = "mods/quant.ew/files/system/gun_drops/"
 
 ModLuaFileAppend("data/scripts/gun/gun_actions.lua", dir .. "actions.lua")
+ModLuaFileAppend("data/scripts/perks/perk_list.lua", dir .. "perks.lua")
 
 local magazines = dofile_once(dir .. "magazines.lua")
 local weapon_lock = dofile_once(dir .. "weapon_lock.lua")

@@ -105,6 +105,14 @@ function fitting.remove_card(card)
     EntityKill(card)
 end
 
+-- Puts a spell on the ground.
+function fitting.take_out(card, x, y)
+    local spell = CreateItemActionEntity(card.id, x, y)
+    local item = EntityGetFirstComponentIncludingDisabled(spell, "ItemComponent")
+    ComponentSetValue2(item, "uses_remaining", ComponentGetValue2(card.item, "uses_remaining"))
+    fitting.remove_card(card.entity)
+end
+
 -- The gun can't have any spells in it yet. `element_id` is nil for regular shots.
 function fitting.assemble(gun, slots, shot_id, element_id)
     EntityAddComponent2(gun, "VariableStorageComponent", { name = MARKER })

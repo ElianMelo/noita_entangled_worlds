@@ -60,7 +60,7 @@ end
 
 -- Others can use the weapons too, but they aren't as good with them.
 function melee.get_multiplier(player, weapon)
-    if weapon.attack == "charge" or not is_warrior(player) then
+    if weapon.is_horse or not is_warrior(player) then
         return 1
     end
     return 1 + warrior.get_fury(player) * info.FURY_DAMAGE / 100

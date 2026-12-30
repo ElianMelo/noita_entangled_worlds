@@ -136,7 +136,7 @@ local function get_horse(horse, element, tier)
     local lines = {
         get_damage_text(horse, element, level),
         string.format("Speed: %+.0f%%", (horse.speed - 1) * 100),
-        "Charge: " .. horse.reach .. " px, " .. string.format("%.0f stamina", horse.stamina),
+        string.format("%s: %d px, %.0f stamina", horse.reach_name, horse.reach, horse.stamina),
     }
     for _, line in ipairs(horse.lines) do
         table.insert(lines, line)

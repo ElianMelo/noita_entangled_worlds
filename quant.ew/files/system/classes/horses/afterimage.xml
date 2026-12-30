@@ -1,0 +1,15 @@
+<!-- Left behind by a racehorse that is fast enough. horse_attacks.lua sets how it looks. -->
+<Entity>
+    <LifetimeComponent
+        fade_sprites="1"
+        lifetime="12">
+    </LifetimeComponent>
+
+    <SpriteComponent
+        image_file="mods/quant.ew/files/system/classes/horses/racehorse.xml"
+        rect_animation="charge"
+        next_rect_animation="charge"
+        alpha="0.4"
+        z_index="0.65">
+    </SpriteComponent>
+</Entity>

@@ -19,6 +19,8 @@ local gui = GuiCreate()
 
 local current = info.STAMINA
 local last_use = -1000
+-- `amount` from 0 to 1, `color` and `frame`
+local extra_bar
 local last_change = -1000
 -- peer id -> true
 local exhausted = {}
@@ -87,6 +89,23 @@ local function draw(player, max)
     end
 end
 
+local function draw_extra_bar(player)
+    local x, y = EntityGetTransform(player)
+    local center, top = world2gui(x, y + 10)
+    local left = center - BAR_WIDTH / 2
+    GuiOptionsAdd(gui, GUI_OPTION.NonInteractive)
+    GuiOptionsAdd(gui, GUI_OPTION.NoPositionTween)
+    draw_rectangle(3, left - 1, top - 1, BAR_WIDTH + 2, BAR_HEIGHT + 2, 12, "background")
+    if extra_bar.amount > 0 then
+        draw_rectangle(4, left, top, BAR_WIDTH * extra_bar.amount, BAR_HEIGHT, 11, extra_bar.color)
+    end
+end
+
+-- Another bar below the one for stamina. Has to be called on every frame while it should be there.
+function stamina.show_bar(amount, color)
+    extra_bar = { amount = amount, color = color, frame = GameGetFrameNum() }
+end
+
 -- `player` is nil if the local player can't do anything now, `wand` if they don't hold a melee weapon.
 function stamina.update(player, wand)
     -- Also removes what was shown before.
@@ -110,6 +129,9 @@ function stamina.update(player, wand)
     local is_shown = current < max or frame - last_change < BAR_FRAMES
     if is_shown and not ctx.is_inventory_open then
         draw(player, max)
+    end
+    if extra_bar ~= nil and frame - extra_bar.frame <= 1 and not ctx.is_inventory_open then
+        draw_extra_bar(player)
     end
 end
 

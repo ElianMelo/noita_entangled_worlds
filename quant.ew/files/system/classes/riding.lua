@@ -1,5 +1,5 @@
 -- Riding horses. A horse is an item, whoever holds one rides it: they run faster and jump higher, and everyone they run
--- over is hurt. Attacks are charges, melee.lua has those and everything else about hits.
+-- over is hurt. Attacks and what only some breeds do are in horse_attacks.lua, and hits in melee.lua.
 --
 -- Every game draws the horses of all players, they see what the others hold. Only the player's own game changes
 -- how fast they are.
@@ -16,6 +16,11 @@ local TAG = "ew_mount"
 local STATE_VAR = "ew_riding"
 -- Hooves are this much below the position of the player.
 local FEET_Y = 3
+-- Legs are this far in front of it and behind it. Two of them stay on the ground when a standing horse tilts.
+local LEGS = 7
+-- The saddle is this much above the hooves. Horses that jump or fly tilt around it, so they stay under the rider.
+local SADDLE_HEIGHT = 11
+local STANDING = { stand = true, rear = true, strike = true, kick = true }
 -- Parts of a horse can change, that's checked after this many frames.
 local CHECK_INTERVAL = 20
 -- In pixels per frame. Slower horses only walk, and don't hurt anyone.
@@ -31,7 +36,8 @@ local SPEED_FIELDS = { "velocity_min_x", "velocity_max_x", "run_velocity", "fly_
 -- moves
 local riders = {}
 local were_leftovers_removed = false
-local was_hint_shown = false
+-- Breeds that were explained already.
+local hints = {}
 
 ---- Speed of the local player
 
@@ -107,10 +113,11 @@ local function set_image(rider, tag, name)
     EntityRefreshSprite(rider.mount, sprite)
 end
 
-local function draw(rider, x, y, animation)
+-- `tilt` is how far it has reared up in radians, it dives if it's negative.
+local function draw(rider, x, y, animation, tilt, alpha)
     if rider.mount == nil or not EntityGetIsAlive(rider.mount) then
         rider.mount = EntityLoad(dir .. "horses/mount.xml", x, y + FEET_Y)
-        rider.animation, rider.image = nil, nil
+        rider.animation, rider.image, rider.alpha = nil, nil, nil
     end
     local image = rider.horse.file .. "_" .. (rider.element and rider.element.file or "")
     if rider.image ~= image then
@@ -126,7 +133,21 @@ local function draw(rider, x, y, animation)
             ComponentSetValue2(sprite, "next_rect_animation", animation)
         end
     end
-    EntitySetTransform(rider.mount, x, y + FEET_Y, 0, rider.turn, 1)
+    if rider.alpha ~= alpha then
+        rider.alpha = alpha
+        for _, sprite in ipairs(EntityGetComponentIncludingDisabled(rider.mount, "SpriteComponent") or {}) do
+            ComponentSetValue2(sprite, "alpha", alpha or 1)
+        end
+    end
+    tilt = tilt or 0
+    local rotation = -tilt * rider.turn
+    if STANDING[animation] then
+        y = y - LEGS * math.sin(math.abs(tilt))
+    else
+        x = x - SADDLE_HEIGHT * math.sin(rotation)
+        y = y - SADDLE_HEIGHT * (1 - math.cos(rotation))
+    end
+    EntitySetTransform(rider.mount, x, y + FEET_Y, rotation, rider.turn, 1)
 end
 
 ---- Riders
@@ -158,7 +179,7 @@ local function get_rider(peer_id, player_data)
         return rider.horse ~= nil and rider or nil
     end
     local weapon, element = melee.inspect(wand)
-    if weapon == nil or weapon.attack ~= "charge" then
+    if weapon == nil or not weapon.is_horse then
         remove(peer_id)
         -- Other things don't have to be checked on every frame either.
         riders[peer_id] = { wand = wand, next_check = frame + CHECK_INTERVAL }
@@ -190,10 +211,11 @@ local function update_rider(rider, player)
     local is_on_ground = RaytracePlatforms(x, y, x, y + FEET_Y + 5)
     rider.air_frames = is_on_ground and 0 or rider.air_frames + 1
 
-    local charge = melee.get_charge(player)
-    if charge ~= nil then
-        rider.turn = math.cos(charge) >= 0 and 1 or -1
-        draw(rider, x, y, "charge")
+    local habit_animation = melee.move_horse(player, rider.wand, rider, dx, dy, is_on_ground)
+    local ride = melee.get_ride(player)
+    if ride ~= nil then
+        rider.turn = ride.turn
+        draw(rider, x, y, ride.animation, ride.tilt, ride.alpha ~= 1 and ride.alpha or nil)
         return
     end
     if speed > WALK_SPEED then
@@ -213,7 +235,7 @@ local function update_rider(rider, player)
     elseif speed > WALK_SPEED then
         animation = "walk"
     end
-    draw(rider, x, y, animation)
+    draw(rider, x, y, habit_animation or animation)
 end
 
 -- Also used by pets.lua: the horse that follows a player isn't there while they ride.
@@ -246,9 +268,9 @@ function riding.update()
         end
     end
     update_speed(mine)
-    if mine ~= nil and not was_hint_shown then
-        was_hint_shown = true
-        GamePrint("You ride while you hold a horse. Run over enemies, and click to charge: nothing hurts you then")
+    if mine ~= nil and hints[mine.horse.id] == nil then
+        hints[mine.horse.id] = true
+        GamePrint("You ride a " .. mine.horse.name .. ". " .. mine.horse.hint)
     end
 end
 

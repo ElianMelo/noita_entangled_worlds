@@ -1,0 +1,50 @@
+<!-- Bursts out of enemies that a nightmare has marked. horse_attacks.lua hurts everyone near it. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="3">
+    </LifetimeComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_purple_bright"
+        gravity.y="0"
+        count_min="14"
+        count_max="20"
+        x_pos_offset_min="-3"
+        x_pos_offset_max="3"
+        y_pos_offset_min="-4"
+        y_pos_offset_max="4"
+        x_vel_min="-110"
+        x_vel_max="110"
+        y_vel_min="-110"
+        y_vel_max="110"
+        lifetime_min="0.15"
+        lifetime_max="0.4"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="1"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+
+    <ParticleEmitterComponent
+        emitted_material_name="spark_purple"
+        gravity.y="-30"
+        count_min="8"
+        count_max="12"
+        x_pos_offset_min="-7"
+        x_pos_offset_max="7"
+        y_pos_offset_min="-7"
+        y_pos_offset_max="7"
+        x_vel_min="-35"
+        x_vel_max="35"
+        y_vel_min="-60"
+        y_vel_max="-5"
+        lifetime_min="0.3"
+        lifetime_max="0.7"
+        create_real_particles="0"
+        emit_cosmetic_particles="1"
+        emission_interval_min_frames="1"
+        emission_interval_max_frames="1"
+        is_emitting="1">
+    </ParticleEmitterComponent>
+</Entity>

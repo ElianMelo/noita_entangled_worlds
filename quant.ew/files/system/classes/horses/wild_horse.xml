@@ -1,0 +1,15 @@
+<!-- Runs along with the charge of a mustang, horse_attacks.lua moves it. Without the lifetime it would stay in the
+     world if the game is closed. -->
+<Entity>
+    <LifetimeComponent
+        lifetime="400">
+    </LifetimeComponent>
+
+    <SpriteComponent
+        image_file="mods/quant.ew/files/system/classes/horses/mustang.xml"
+        rect_animation="charge"
+        next_rect_animation="charge"
+        alpha="0.6"
+        z_index="0.6">
+    </SpriteComponent>
+</Entity>

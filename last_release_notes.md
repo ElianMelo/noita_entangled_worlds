@@ -1,10 +1,30 @@
-## Noita Entangled Worlds v1.6.810 (custom build)
+## Noita Entangled Worlds v1.6.811 (custom build)
 
 Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_entangled_worlds) by IntQuant and contributors, based on v1.6.8.
 
 **Everyone in the lobby needs this version.** It can't connect to the official one, or to older custom versions.
 
 ## What's new
+
+**Every horse attacks in its own way now, and there are two new ones.** Before, all of them did the same charge:
+
+- **Mustang**: kicks everyone in front of it. Every third kick in a row is stronger and calls a wild herd that runs over enemies.
+- **Draft horse**: every step fills a bar below you. Click to kick with the hind legs, the kick uses the whole bar: an empty one does almost nothing, a full one hits very hard, throws enemies far away and sends waves of rock through the ground.
+- **Racehorse**: gallops as long as you hold the button, and hits harder the faster it gets. Aim to the other side to turn around.
+- **Pegasus**: four small winged horses follow you like drones. Click to send them to your cursor, they attack everyone there while you do something else. Flying takes less energy with a pegasus.
+- **Nightmare**: rides through enemies as a shadow and marks them. Dark flames burst out of all of them a moment later, which also hurts enemies next to them.
+- **Unicorn**: after a short charge, light comes out of its horn. It goes through every enemy in line, heals you for each of them, and heals teammates it touches.
+- **Coil horse** (new): hops instead of running. Click to leap to your cursor. When its coils are pressed together, the leap is higher and does four times as much damage. Hold down to move without hopping.
+- **Ghost horse** (new): leaves images behind wherever it goes, they hurt enemies who touch them. Click to dash, then all images charge at once.
+- Nothing can hurt you while your horse dashes, gallops or leaps. Kicks and the swarm don't protect you.
+
+**Fixes:**
+
+- **The perk "High Mana, Low Capacity" doesn't break weapons anymore.** Horses, melee weapons, staffs and guns turned into normal wands without a spell, because the perk threw out their attack. Now they keep their attack, their element and the parts you bought, and only free slots are halved. Spells that don't fit anymore lie on the ground.
+- **Weapons that are already broken get repaired** when you hold them in your inventory.
+- The perk that adds slots to wands works with these weapons too.
+
+## Added in v1.6.810
 
 **Reviving, in the "Local health, revive where you died" mode:**
 
@@ -28,14 +48,8 @@ Custom version of [Noita Entangled Worlds](https://github.com/IntQuant/noita_ent
 
 **New class: Horse tamer:**
 
-- You ride whatever horse you hold in your hand. Click to charge. You run over everyone in your way, and **nothing can hurt you during a charge**. Enemies are also trampled while you ride through them, with less damage.
-- There are six breeds, found and dropped like the weapons of other classes:
-  - **Mustang**: good at everything.
-  - **Draft horse**: slow, but hits hardest and breaks the most rock.
-  - **Racehorse**: the fastest one, with the longest charge.
-  - **Pegasus**: jumps and flies better, and charges in every direction.
-  - **Nightmare**: leaves flames behind that only burn enemies.
-  - **Unicorn**: every enemy it hits during a charge heals you.
+- You ride whatever horse you hold in your hand. Click to attack. You run over everyone in your way, and **nothing can hurt you while you do**. Enemies are also trampled while you ride through them, with less damage.
+- There are different breeds, found and dropped like the weapons of other classes. Their attacks are described above.
 - The class has 25% more health and 30% more stamina, and rides 15% faster.
 - Horses can have the same elements as melee weapons, and wear a blanket in its color. Press **B** to buy horseshoes, saddles, bridles, barding, manes and charms, there are 20.
 

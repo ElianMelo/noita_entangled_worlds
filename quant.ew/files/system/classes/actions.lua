@@ -1,4 +1,4 @@
--- Attacks of warriors, charges of horses and summons of staffs. They can't be found anywhere, as the spawn probability
+-- Attacks of warriors and horses, and summons of staffs. They can't be found anywhere, as the spawn probability
 -- is 0.
 local dir = "mods/quant.ew/files/system/classes/"
 

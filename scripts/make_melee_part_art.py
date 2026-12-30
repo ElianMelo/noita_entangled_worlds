@@ -30,7 +30,7 @@ PALETTE = {
     "P": "5b3a94",
 }
 
-BAR = {"background": "15171c", "stamina": "7fd84f", "exhausted": "e0533f"}
+BAR = {"background": "15171c", "stamina": "7fd84f", "exhausted": "e0533f", "movement": "e8b23a", "full": "fff0a0"}
 
 # They are centered, and get an outline.
 ICONS = {

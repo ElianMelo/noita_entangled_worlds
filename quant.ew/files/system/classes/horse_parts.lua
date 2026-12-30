@@ -1,7 +1,7 @@
 -- Parts that can be put on horses, like the ones of melee weapons (melee_parts.lua).
 --
 -- Effects, all of them are for the horse as a whole. The ones of melee weapons do the same here, but `reach` is how far
--- it charges and `delay` how long it takes until the next charge. Others:
+-- its attack gets and `delay` how long it takes until the next one. Others:
 --   trample: percent of the damage when it only runs over enemies
 --   speed, jump: percent of how fast it runs and how high it jumps
 
@@ -129,8 +129,8 @@ return part_kit.finish(horse_parts, "EW_HORSE_PART_", dir .. "horses/part_icons/
     { "damage", "%+d%% damage" },
     { "trample", "%+d%% trample damage" },
     { "crit", "%+d%% crit chance" },
-    { "delay", "charges %d%% slower", "charges %d%% faster" },
-    { "reach", "%+d%% charge distance" },
+    { "delay", "attacks %d%% slower", "attacks %d%% faster" },
+    { "reach", "%+d%% attack distance" },
     { "speed", "%+d%% speed" },
     { "jump", "%+d%% jump height" },
     { "stamina", "%d%% more stamina used", "%d%% less stamina used" },

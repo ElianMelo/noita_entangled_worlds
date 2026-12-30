@@ -1,0 +1,16 @@
+<Sprite filename="mods/quant.ew/files/system/classes/horses/coil.png" offset_x="21" offset_y="28" default_animation="stand">
+    <RectAnimation name="stand" pos_x="0" pos_y="0" frame_count="6" frame_width="47" frame_height="33" frame_wait="0.32" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="walk" pos_x="0" pos_y="33" frame_count="6" frame_width="47" frame_height="33" frame_wait="0.09" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="run" pos_x="0" pos_y="66" frame_count="6" frame_width="47" frame_height="33" frame_wait="0.06" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="jump" pos_x="0" pos_y="99" frame_count="6" frame_width="47" frame_height="33" frame_wait="0.08" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="charge" pos_x="0" pos_y="132" frame_count="6" frame_width="47" frame_height="33" frame_wait="0.035" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="rear" pos_x="0" pos_y="165" frame_count="1" frame_width="47" frame_height="33" frame_wait="1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="strike" pos_x="0" pos_y="198" frame_count="1" frame_width="47" frame_height="33" frame_wait="1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="kick" pos_x="0" pos_y="231" frame_count="1" frame_width="47" frame_height="33" frame_wait="1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="coil0" pos_x="0" pos_y="264" frame_count="4" frame_width="47" frame_height="33" frame_wait="0.1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="coil1" pos_x="0" pos_y="297" frame_count="4" frame_width="47" frame_height="33" frame_wait="0.1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="coil2" pos_x="0" pos_y="330" frame_count="4" frame_width="47" frame_height="33" frame_wait="0.1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="coil3" pos_x="0" pos_y="363" frame_count="4" frame_width="47" frame_height="33" frame_wait="0.1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="coil4" pos_x="0" pos_y="396" frame_count="4" frame_width="47" frame_height="33" frame_wait="0.1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+    <RectAnimation name="coil5" pos_x="0" pos_y="429" frame_count="4" frame_width="47" frame_height="33" frame_wait="0.1" frames_per_row="6" loop="1" shrink_by_one_pixel="1"></RectAnimation>
+</Sprite>

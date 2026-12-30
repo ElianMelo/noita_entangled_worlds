@@ -1,5 +1,5 @@
-"""Draws the horses of horse tamers: the ones that are ridden, their blankets, what they look like as an item, and icons
-of the parts for them.
+"""Draws the horses of horse tamers: the ones that are ridden, their blankets, what they look like as an item, what
+their attacks look like, and icons of the parts for them.
 
 Run it from the root of the repository after changing something here, the results are committed. Needs Pillow.
 """
@@ -23,8 +23,10 @@ BREEDS = {
     "pegasus": ("ffffff", "e6ebf4", "b4c0d4", "a8c8f0", "8a94a8"),
     "nightmare": ("3e3452", "261e36", "151020", "a040ff", "0a0810"),
     "unicorn": ("fff4fa", "f2dce8", "caa8bc", "ff8fc8", "c8a050"),
+    "coil": ("ffd98a", "e8a83a", "a86a1c", "e8433f", "5f6675"),
+    "ghost": ("f4ffff", "c4ecf4", "86c0d4", "ffffff", "9adcf0"),
 }
-EYES = {"nightmare": "ff3a5a"}
+EYES = {"nightmare": "ff3a5a", "ghost": "1c5a80"}
 DEFAULT_EYE = "16131a"
 PATCHES = {"mustang": "efe6d8"}
 SADDLE, SADDLE_DARK, SADDLE_LIGHT = rgb("6e4024"), rgb("4a2816"), rgb("9a6238")
@@ -101,6 +103,30 @@ def draw_leg(image, breed, hip, leg, body_y):
         draw_line(image, foot[0], foot[1] - 1, foot[0], foot[1] - 1, rgb("d8c8a8" if is_far else "f2ead8"), width)
 
 
+# For the coil horse, from pressed together to stretched in the air: how much lower the body is, and how much lower
+# than the ground the coils end.
+COILS = [(1, 0), (0, 0), (-2, 0), (-3, 0), (-4, 0), (-3, 3)]
+
+
+def draw_coil(image, x, y, end, is_far):
+    """A spring instead of legs, it has the same number of turns no matter how long it is."""
+    light, dark = (rgb("8a92a0"), rgb("4a505c")) if is_far else (rgb("dfe5ee"), rgb("7a8292"))
+    for row in range(round(y), round(end) + 1):
+        part = (row - y) / max(1, end - y)
+        offset = round(1.7 * math.sin(part * 2 * 2 * math.pi + 0.7))
+        draw_line(image, x + offset - 1, row, x + offset, row, light if offset >= 0 else dark)
+    draw_line(image, x - 2, end, x + 1, end, rgb("3a3f4a"))
+
+
+def fade(image):
+    """Ghosts are translucent, and don't have hooves."""
+    for y in range(image.height):
+        for x in range(image.width):
+            red, green, blue, alpha = image.getpixel((x, y))
+            strength = 0.82 * min(1, max(0.12, (GROUND + 1 - y) / 7))
+            image.putpixel((x, y), (red, green, blue, round(alpha * strength)))
+
+
 def draw_wing(image, angle, body_y, is_far):
     """`angle` is 1 if the wing is up and -1 if it's down, None if it's folded."""
     light, normal, dark = rgb("ffffff"), rgb("dfe6f2"), rgb("aab6cc")
@@ -126,6 +152,11 @@ def draw_extras(image, breed, body_y, phase):
         put(image, left + 29, top - 4, rgb("fff0b0"))
         for x, y in ((20, 5), (19, 7), (18, 8), (1, 10), (0, 12)):
             put(image, left + x, top + y, rgb("9adcff"))
+    elif breed == "coil":
+        # The key of a wind-up toy.
+        turned = round(1.5 * math.cos(phase * 2 * math.pi))
+        draw_line(image, left + 5, top + 8, left + 5, top + 9, rgb("7a8292"))
+        draw_line(image, left + 5 - turned, top + 6, left + 5 + turned, top + 7, rgb("dfe5ee"))
     elif breed == "nightmare":
         # Flames instead of hair.
         for i, (x, y) in enumerate(((22, 0), (20, 2), (19, 4), (18, 6), (17, 8), (1, 9), (0, 11))):
@@ -135,8 +166,9 @@ def draw_extras(image, breed, body_y, phase):
                 put(image, left + x - n // 2, top + y - n, color)
 
 
-def draw_frame(breed, legs, body_y=0, tail=0, wing=None, blink=False, phase=0.0):
-    """`legs` has the position of the foot from its hip, how high it's lifted, and how far the knee is bent."""
+def draw_frame(breed, legs, body_y=0, tail=0, wing=None, blink=False, phase=0.0, coil=3):
+    """`legs` has the position of the foot from its hip, how high it's lifted, and how far the knee is bent. `coil` is
+    the number of the entry in COILS."""
     image = Image.new("RGBA", (W, H))
     light, normal, dark, mane, _ = BREEDS[breed]
     colors = {"L": light, "C": normal, "D": dark, "N": dark, "m": mane, "t": mane, "P": PATCHES.get(breed, normal)}
@@ -144,9 +176,16 @@ def draw_frame(breed, legs, body_y=0, tail=0, wing=None, blink=False, phase=0.0)
     has_wings = breed == "pegasus"
     if has_wings:
         draw_wing(image, wing, body_y, True)
-    for hip, leg in zip(HIPS, legs):
-        if hip[1]:
-            draw_leg(image, breed, hip, leg, body_y)
+
+    def draw_legs(is_far):
+        for hip, leg in zip(HIPS, legs):
+            if hip[1] == is_far and breed == "coil":
+                x = MIDDLE + hip[0] + round(leg[0] / 3)
+                draw_coil(image, x, BODY_BOTTOM + 1 + body_y, GROUND - 1 + COILS[coil][1], is_far)
+            elif hip[1] == is_far:
+                draw_leg(image, breed, hip, leg, body_y)
+
+    draw_legs(True)
     rows = HORSE.split()
     for y, row in enumerate(rows):
         for x, pixel in enumerate(row):
@@ -157,12 +196,12 @@ def draw_frame(breed, legs, body_y=0, tail=0, wing=None, blink=False, phase=0.0)
                 # The end of the tail moves the most.
                 px += round(tail * max(0, y - 8) / 6)
             put(image, px, BODY_BOTTOM - len(rows) + 1 + y + body_y, rgb(colors[pixel]))
-    for hip, leg in zip(HIPS, legs):
-        if not hip[1]:
-            draw_leg(image, breed, hip, leg, body_y)
+    draw_legs(False)
     draw_extras(image, breed, body_y, phase)
     if has_wings:
         draw_wing(image, wing, body_y, False)
+    if breed == "ghost":
+        fade(image)
     return image
 
 
@@ -190,7 +229,7 @@ def step(phase, length, height):
     return length * (2 * part - 1), height * math.sin(part * math.pi), 1.2 * math.sin(part * math.pi)
 
 
-def make_animations(draw):
+def make_animations(draw, has_coils):
     """`draw` gets the legs, and the other arguments of draw_frame."""
     still = [(0, 0, 0)] * 4
     stand = [draw(still, tail=tail, blink=i == 3, phase=i / 6) for i, tail in enumerate((0, -1, -2, -1, 0, 1))]
@@ -206,22 +245,34 @@ def make_animations(draw):
         # Stretched out completely.
         legs = [step(phase + offset, 7.5, 3) for offset in (0, 0.1, 0.5, 0.6)]
         charge.append(draw(legs, body_y=-1 if i % 3 == 1 else 0, tail=-5, wing=0.45, phase=phase))
-    return {
+    # Front legs in the air, front legs that hit, and hind legs that hit.
+    rear = [draw([(0, 0, 0), (0, 0, 0), (3, 6, 3), (5, 4, 3)], tail=-1)]
+    strike = [draw([(-2, 0, 0), (-1, 0, 0), (8, 5, 0), (9, 3, 0)], tail=-4)]
+    kick = [draw([(-9, 5, 0), (-10, 3, 0), (1, 0, 0), (0, 0, 0)], tail=4)]
+    animations = {
         "stand": (stand, 0.32),
         "walk": (walk, 0.09),
         "run": (run, 0.06),
         "jump": (jump, 0.08),
         "charge": (charge, 0.035),
+        "rear": (rear, 1),
+        "strike": (strike, 1),
+        "kick": (kick, 1),
     }
+    if has_coils:
+        for number, (body_y, _) in enumerate(COILS):
+            frames = [draw(still, body_y=body_y, tail=-1, phase=i / 4, coil=number) for i in range(4)]
+            animations[f"coil{number}"] = (frames, 0.1)
+    return animations
 
 
-def save_animations(name, animations):
+def save_animations(name, animations, default="stand"):
     frames = max(len(images) for images, _ in animations.values())
     # There is one empty pixel between the frames.
     sheet = Image.new("RGBA", (frames * (W + 1), len(animations) * (H + 1)))
     lines = [
         f'<Sprite filename="mods/quant.ew/files/system/classes/horses/{name}.png" offset_x="{MIDDLE}" '
-        f'offset_y="{GROUND}" default_animation="stand">'
+        f'offset_y="{GROUND}" default_animation="{default}">'
     ]
     for row, (animation, (images, wait)) in enumerate(animations.items()):
         for column, image in enumerate(images):
@@ -234,6 +285,116 @@ def save_animations(name, animations):
     lines.append("</Sprite>\n")
     sheet.save(HORSES / f"{name}.png", optimize=True)
     (HORSES / f"{name}.xml").write_text("\n".join(lines), newline="\n")
+
+
+# What attacks leave in the air and in the ground, horse_attacks.lua moves these pictures. The light and the rainbow are
+# one pixel wide and stretched, with the start of the picture in the middle of the left side.
+EFFECT_COLORS = {
+    "p": "ffb0ff", "q": "d070ff", "r": "a040ff", "s": "4a1a80", "e": "ff3a5a",
+    "k": "3c3230", "l": "5c4c46", "m": "7e6a5e", "n": "a08a78",
+}
+EFFECTS = {
+    "mark": """
+....r....
+...rqr...
+..r.s.r..
+.r.sps.r.
+rqspepsqr
+.r.sps.r.
+..r.s.r..
+...rqr...
+....r....""",
+    "rock": """
+.....n....
+.....n....
+....nm....
+....nmk...
+..n.nmk...
+..n.nmlk..
+.nm.nmlk..
+.nmknmlkn.
+.nmlnmlknk
+nmmlmmlkmk
+nmllmllkmk
+mmllmllkll""",
+}
+BEAM = ("ff8fc840", "ffb0d8a0", "ffe68ad0", "fff0b0ff", "ffffffff", "ffffffff", "ffffffff", "fff0b0ff", "ffe68ad0",
+        "9adcffa0", "9adcff40")
+RAINBOW = ("ff6a8ac0", "ff6a8ac0", "ffa860d0", "ffa860d0", "ffe68ae0", "ffe68ae0", "9af0a0e0", "9af0a0e0", "7ac8ffd0",
+           "7ac8ffd0", "b890ffc0", "b890ffc0")
+
+
+# One of the small ones that follow a pegasus.
+FOAL = """
+.........m.C.
+........mCCCC
+........mCECN
+.t.LLLLLmCC..
+ttLCCCCCCCC..
+t.DCCCCCCD...
+..D.D..D.D...
+.D.D..D.D....
+.H.H..H.H...."""
+
+
+def make_foal():
+    light, normal, dark, mane, hoof = BREEDS["pegasus"]
+    colors = {"L": light, "C": normal, "D": dark, "N": dark, "m": mane, "t": mane, "H": hoof, "E": DEFAULT_EYE}
+    rows = FOAL.split()
+    images = []
+    for i in range(6):
+        image = Image.new("RGBA", (W, H))
+        left, top = MIDDLE - 6, GROUND - 6
+        # The wings stay above the body, or it would look like wool.
+        wing = 0.45 + 0.55 * math.cos(i / 6 * 2 * math.pi)
+
+        def draw_small_wing(offset, *shades):
+            for n in range(5):
+                x = left + 7 + offset - n
+                draw_line(image, x, top + 3, x - 3 - n * 0.5, top + 3 - (8 - n) * wing, rgb(shades[n % len(shades)]))
+
+        draw_small_wing(2, "5f86c4")
+        for y, row in enumerate(rows):
+            for x, pixel in enumerate(row):
+                if pixel != ".":
+                    put(image, left + x, top + y, rgb(colors[pixel]))
+        draw_small_wing(0, "a8d0ff", "7fb0f0")
+        images.append(image)
+    return {"fly": (images, 0.04)}
+
+
+def make_kick():
+    """A crescent, its edge is as far away from the middle of the left side as the kick hits."""
+    size = 40
+    image = Image.new("RGBA", (size, size))
+    for y in range(size):
+        for x in range(size):
+            distance = math.hypot(x + 0.5, y + 0.5 - size / 2)
+            angle = abs(math.degrees(math.atan2(y + 0.5 - size / 2, x + 0.5)))
+            # Thick in the middle, and pointed at both ends.
+            thickness = 11 * (1 - (angle / 30) ** 2)
+            if angle < 30 and size - thickness < distance <= size:
+                part = (distance - size + thickness) / thickness
+                image.putpixel((x, y), (255, 236 + round(19 * part), 190 + round(65 * part), round(60 + 180 * part)))
+    image.save(HORSES / "kick.png")
+
+
+def make_effects():
+    make_kick()
+    for name, drawing in EFFECTS.items():
+        rows = drawing.split()
+        image = Image.new("RGBA", (len(rows[0]), len(rows)))
+        for y, row in enumerate(rows):
+            assert len(row) == len(rows[0]), (name, y)
+            for x, pixel in enumerate(row):
+                if pixel != ".":
+                    put(image, x, y, rgb(EFFECT_COLORS[pixel]))
+        image.save(HORSES / f"{name}.png")
+    for name, colors in (("beam", BEAM), ("rainbow", RAINBOW)):
+        image = Image.new("RGBA", (1, len(colors)))
+        for y, color in enumerate(colors):
+            put(image, 0, y, tuple(bytes.fromhex(color)))
+        image.save(HORSES / f"{name}.png")
 
 
 # Small ones for the inventory, they also lie in the world like this.
@@ -276,6 +437,16 @@ def make_item(breed, element):
     elif breed == "nightmare":
         for x, y in ((10, 2), (9, 3), (8, 5), (0, 6), (11, 1)):
             put(image, x, y, rgb("e080ff"))
+    elif breed == "coil":
+        for x in (3, 5, 9, 11):
+            for y in range(10, 14):
+                put(image, x + y % 2, y, rgb("dfe5ee" if y % 2 else "7a8292"))
+                put(image, x + 1 - y % 2, y, (0, 0, 0, 0))
+    elif breed == "ghost":
+        for y in range(image.height):
+            for x in range(image.width):
+                red, green, blue, alpha = image.getpixel((x, y))
+                image.putpixel((x, y), (red, green, blue, round(alpha * min(0.85, max(0.15, (15 - y) / 6)))))
     elif breed == "draft":
         for x in (3, 5, 9, 11):
             put(image, x + 1, 12, rgb("d8c8a8"))
@@ -409,14 +580,17 @@ if __name__ == "__main__":
     for drawing in (HORSE, SADDLED):
         assert len({len(row) for row in drawing.split()}) == 1, [len(row) for row in drawing.split()]
     for breed_name in BREEDS:
-        save_animations(breed_name, make_animations(lambda legs, **kw: draw_frame(breed_name, legs, **kw)))
+        has_coils = breed_name == "coil"
+        save_animations(breed_name, make_animations(lambda legs, **kw: draw_frame(breed_name, legs, **kw), has_coils))
         for element_name in ELEMENTS:
             suffix = f"_{element_name}" if element_name else ""
             make_item(breed_name, element_name).save(HORSES / "items" / f"{breed_name}{suffix}.png")
     for element_name in ELEMENTS:
         suffix = f"_{element_name}" if element_name else ""
         # Has to move together with the horse.
-        blanket_frames = make_animations(lambda legs, body_y=0, **kw: draw_saddle(element_name, body_y))
+        blanket_frames = make_animations(lambda legs, body_y=0, **kw: draw_saddle(element_name, body_y), True)
         save_animations(f"blanket{suffix}", blanket_frames)
+    save_animations("foal", make_foal(), "fly")
+    make_effects()
     for part_name, (part_shape, part_colors) in PARTS.items():
         make_icon(part_name, part_shape, part_colors)
